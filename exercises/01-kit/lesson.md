@@ -24,7 +24,7 @@ object for a console program. Here we can do the work synchronously.
 
 ## Your edit
 
-Read `main.cpp`, then edit **exercises/01-kit/CMakeLists.txt**. Use
+Read `main.cpp`, then edit **local/exercises/01-kit/CMakeLists.txt**. Use
 `qt_add_resources` to embed `call-sign.txt` in `lesson_01`. Give the set a
 unique name such as `station_data` and use the prefix `/station`. Here's the
 same pattern with a different file and target.

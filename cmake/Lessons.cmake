@@ -1,28 +1,45 @@
-# Reference builds use the same checks with each solution layered over
-# the read-only scaffolding. Never copy into the student's working tree.
-function(stage_solution name)
-    set(source "${PROJECT_SOURCE_DIR}/exercises/${name}")
-    file(GLOB files CONFIGURE_DEPENDS RELATIVE "${source}"
+# The launcher can prepare a lesson before there's a configured build.
+# A dev configure also prepares every lesson for CMake and IDE users.
+get_filename_component(workshop_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+if(WORKSHOP_SOLUTIONS)
+    set(lesson_root "${CMAKE_BINARY_DIR}/answers")
+else()
+    set(lesson_root "${workshop_root}/local/exercises")
+endif()
+
+function(stage_lesson name overwrite)
+    set(source "${workshop_root}/exercises/${name}")
+    set(destination "${lesson_root}/${name}")
+    # Script mode doesn't have a build system to watch for new files.
+    if(NOT CMAKE_SCRIPT_MODE_FILE)
+        set(watch CONFIGURE_DEPENDS)
+    endif()
+    file(GLOB files ${watch} RELATIVE "${source}"
         "${source}/*.txt" "${source}/*.hpp" "${source}/*.cpp" "${source}/*.qml")
     foreach(file IN LISTS files)
-        if(EXISTS "${source}/solution/${file}")
+        if(NOT overwrite AND EXISTS "${destination}/${file}")
+            continue()
+        endif()
+        if(WORKSHOP_SOLUTIONS AND EXISTS "${source}/solution/${file}")
             set(input "${source}/solution/${file}")
         else()
             set(input "${source}/${file}")
         endif()
-        configure_file("${input}" "${CMAKE_BINARY_DIR}/answers/${name}/${file}" COPYONLY)
+        configure_file("${input}" "${destination}/${file}" COPYONLY)
     endforeach()
 endfunction()
+
+if(CMAKE_SCRIPT_MODE_FILE)
+    stage_lesson("${LESSON}" "${RESET_LESSON}")
+    return()
+endif()
 
 function(add_lesson name)
     string(SUBSTRING "${name}" 0 2 id)
     set(target "lesson_${id}")
     set(checks "${name}")
-    set(dir "${PROJECT_SOURCE_DIR}/exercises/${name}")
-    if(WORKSHOP_SOLUTIONS)
-        stage_solution("${name}")
-        set(dir "${CMAKE_BINARY_DIR}/answers/${name}")
-    endif()
+    stage_lesson("${name}" "${WORKSHOP_SOLUTIONS}")
+    set(dir "${lesson_root}/${name}")
 
     if(EXISTS "${dir}/CMakeLists.txt")
         add_subdirectory("${dir}" "lessons/${name}")

@@ -13,11 +13,12 @@ From this directory, run
 ```
 
 In a terminal this opens the first unfinished lesson and checks your work
-on save. **Your first failure is intentional.** In [lesson 01](exercises/01-kit/lesson.md)
-you'll teach CMake to pack the missing station identifier. Edit the file
-listed at the end of the lesson in your preferred editor. Keep the watcher
-open. Press **h** for hints, **l** for progress, **Enter** to retry or **q**
-to quit. A pass moves you to the next unfinished lesson.
+on save. **Your first failure is intentional.** In
+[lesson 01](exercises/01-kit/lesson.md) you'll teach CMake to pack the
+missing station identifier. Edit the file listed at the end of the lesson
+under `local/exercises/`. Keep the watcher open. Press **h** for hints,
+**l** for progress, **Enter** to retry or **q** to quit. A pass moves you
+to the next unfinished lesson.
 
 Prefer to see QML first? Try these in two terminals.
 
@@ -30,7 +31,7 @@ Prefer to see QML first? Try these in two terminals.
 ```
 
 Tap the finder, then center the planet in
-[Main.qml](exercises/04-objects/Main.qml). The preview rebuilds the scene
+`local/exercises/04-objects/Main.qml`. The preview rebuilds the scene
 on each QML save. The check zooms and resizes it to catch fixed coordinates.
 A numbered watcher stops after that exercise passes.
 
@@ -91,17 +92,30 @@ After 11, come back to see how C++ supplies an existing object to QML.
 | `./learn run 07` | Run your current version. |
 | `./learn solution 07` | Run the completed version without changing your files. |
 | `./learn diff 07` | Compare your work against the answer, line by line. |
+| `./learn reset 07` | Restore lesson 07 and clear its progress. |
+| `./learn reset all` | Reset every lesson after confirmation. |
 | `./learn check all` | Recheck your whole course. Expect failures for unfinished lessons. |
 | `./learn verify` | Build and check every reference answer in isolation. |
 
 Omit the number to use the first unfinished lesson. `verify` defaults to
 all answers. Without a terminal, plain `./learn` prints the next lesson once.
 
-Work directly in `exercises/NN-name/`. Leave `solution/` and `tst_lesson.qml`
-intact. CMake stages the reference versions in `build/solutions/answers/`
-using the same supporting files. A pass in `build/progress/` is tied to
-the contents of the exercise files. Further edits make that lesson eligible
-for another check. You can always rebuild progress with `./learn check all`.
+**Your work** · `./learn show 07` creates your copy in
+`local/exercises/07-signals/`. Running, watching or checking a lesson also
+prepares it automatically. Only missing files are copied. Leave
+`tst_lesson.qml` intact so the checks keep working.
+
+**Starting over** · `./learn reset` restores the first unfinished lesson.
+Use a number to reset a specific lesson, including one you've passed.
+A single reset discards edits to that lesson's starter files and clears
+its progress without prompting. `./learn reset all` asks once before
+restoring every lesson and clearing all progress. Enter `y` or `yes` to
+confirm, or press Enter to cancel. Both commands keep files you added.
+
+Git ignores both your copies and the progress records in `local/progress/`.
+They survive clearing `build/`. Further edits reopen a passed lesson.
+You can rebuild progress with `./learn check all`. The tracked starters
+and answers in `exercises/` supply the separate reference build.
 
 **Reloading** · Lessons 04–15 reload on QML saves and reset the scene's
 runtime state. Restart `./learn run NN` after changing C++ or CMake. Lesson

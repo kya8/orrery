@@ -14,8 +14,10 @@ cmake --preset dev
 cmake --build --preset dev
 ```
 
-This builds the starters, the two demos, the preview, the local Qt Quick
-Test host and the interop plugins. A build can succeed with unfinished
+Configuring `dev` copies missing exercise files into `local/exercises/`.
+Edit those copies in your editor or IDE. Reconfiguring preserves them.
+The build uses those files and includes the demos, preview, Qt Quick
+Test host and interop plugins. A build can succeed with unfinished
 lessons. A check asks whether the behavior is right.
 
 The root [CMakeLists.txt](../CMakeLists.txt) looks for a desktop kit under
@@ -50,10 +52,11 @@ on. The CTest filter matches the lesson number at the start of each name.
 Lesson 03 has separate lint and launch checks. Only the `learn` wrapper
 records progress.
 
-**Reference builds** use a second preset. [Lessons.cmake](../cmake/Lessons.cmake)
-stages the answer files and the unchanged support code in a separate tree.
-The original sources are never replaced. Run the following for a complete
-working build even while your own solutions are in progress.
+**Reference builds** use a second preset.
+[Lessons.cmake](../cmake/Lessons.cmake) stages the tracked answers and
+support code in `build/solutions/answers/`, independently of your local
+edits. Run the following for a complete working build even while your own
+solutions are in progress.
 
 ```sh
 cmake --preset solutions
@@ -95,14 +98,15 @@ The module can therefore be reused by the preview and the check host.
   The first argument provides build information and the second resolves
   the custom modules.
 - **Debugger** — Break at `Exposure::set_seconds`. Start
-  `build/dev/bin/preview` with arguments `exercises/11-properties/Main.qml`
-  and the absolute path of `build/dev/qml`. Press **+ 5 s** and step until
+  `build/dev/bin/preview` with arguments
+  `local/exercises/11-properties/Main.qml` and the absolute path of
+  `build/dev/qml`. Press **+ 5 s** and step until
   the function returns. A QML write arrives in the C++ setter.
 - **Formatting** — The following command prints a reformatted document to
   stdout. You can compare it with your copy before choosing an in-place edit.
 
 ```sh
-"$HOME/dev/Qt/6.12.1/macos/bin/qmlformat" exercises/05-bindings/Main.qml
+"$HOME/dev/Qt/6.12.1/macos/bin/qmlformat" local/exercises/05-bindings/Main.qml
 ```
 
 ### Follow a failing check
@@ -120,7 +124,7 @@ For detailed output from an individual test function, run
 cmake --build --preset dev --target prepare_07
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   build/dev/bin/quick_checks -import "$PWD/build/dev/qml" \
-  -input exercises/07-signals/tst_lesson.qml Burst::test_payload -v2
+  -input local/exercises/07-signals/tst_lesson.qml Burst::test_payload -v2
 ```
 
 The local [test host](../src/quick_checks.cpp) uses Qt Quick Test's main
