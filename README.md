@@ -1,0 +1,108 @@
+# QML Workshop
+
+Build a small observatory, one working piece at a time. The course assumes
+you know C++ and starts with Qt from scratch. All 15 lessons, hints, reference
+answers and both demos live here locally.
+
+## Start here
+
+From this directory, run
+
+```sh
+./learn
+```
+
+In a terminal this opens the first unfinished lesson and checks your work
+on save. **Your first failure is intentional.** In [lesson 01](exercises/01-kit/lesson.md)
+you'll teach CMake to pack the missing station identifier. Edit the file
+listed at the end of the lesson in your preferred editor. Keep the watcher
+open. Press **h** for hints, **l** for progress, **Enter** to retry or **q**
+to quit. A pass moves you to the next unfinished lesson.
+
+Prefer to see QML first? Try these in two terminals.
+
+```sh
+./learn watch 04
+```
+
+```sh
+./learn run 04
+```
+
+Tap the finder, then center the planet in
+[Main.qml](exercises/04-objects/Main.qml). The preview rebuilds the scene
+on each QML save. The check zooms and resizes it to catch fixed coordinates.
+A numbered watcher stops after that exercise passes.
+
+The workspace uses C++23, CMake 3.25+, Ninja and desktop Qt 6.8+ with Quick,
+Quick Controls, Quick Test and the QML tools. The presets pick up
+`~/dev/Qt/6.12.1/macos` on this machine. No environment changes are needed.
+For a different kit or an IDE, see [Builds and tools](docs/tooling.md).
+
+## Course map
+
+Read [Qt for a C++ programmer](docs/qt-for-cpp.md) for a short orientation
+or follow the links as you go. Each exercise stands on its own.
+
+| # | Lesson | What you'll make work |
+|---|---|---|
+| 01 | [Pack a resource with CMake](exercises/01-kit/lesson.md) | A station identifier that follows the executable |
+| 02 | [Send a signal through the event loop](exercises/02-events/lesson.md) | Two deferred beacon pulses in the right order |
+| 03 | [Trace a module and use qmllint](exercises/03-tools/lesson.md) | A compiled QML console with explicit property lookups |
+| 04 | [Objects and properties](exercises/04-objects/lesson.md) | A planet that stays centered through zooms |
+| 05 | [Live bindings](exercises/05-bindings/lesson.md) | A responsive exposure budget |
+| 06 | [Reusable components](exercises/06-components/lesson.md) | Preset cards with required inputs |
+| 07 | [Signals and handlers](exercises/07-signals/lesson.md) | A shutter that counts bursts |
+| 08 | [Responsive layouts](exercises/08-layouts/lesson.md) | A resizable sky view and details panel |
+| 09 | [Models and delegates](exercises/09-delegates/lesson.md) | A selectable observing list |
+| 10 | [States and transitions](exercises/10-states/lesson.md) | An animated observatory roof |
+| 11 | [A writable exposure](exercises/11-properties/lesson.md) | A C++ property that keeps QML in sync |
+| 12 | [A frame budget in C++](exercises/12-methods/lesson.md) | Invokable calculations and formatted results |
+| 13 | [Shutter signals](exercises/13-connections/lesson.md) | A complete QML → C++ → QML round trip |
+| 14 | [Targets, rows and roles](exercises/14-model/lesson.md) | A live list backed by a C++ vector |
+| 15 | [Build a capture queue](exercises/15-capstone/lesson.md) | A queue with automatic and manual capture |
+
+## Two complete examples
+
+**[Lunar Observatory](demos/observatory/README.md)** · `./learn demo`
+
+Scrub through a simulated lunar month. Follow one click from a QML preset
+to C++ and back to the canvas. A good first look before lesson 01 or a
+standalone project to explore after lesson 15.
+
+![A waxing gibbous moon above the observatory and playback controls](docs/observatory.png)
+
+**[Binding bench](demos/bindings/README.md)** · `./learn demo bindings`
+
+After 05, freeze the right meter, change the gain and restore its binding.
+After 11, come back to see how C++ supplies an existing object to QML.
+
+![The live meter reads 16 percent while the frozen meter holds 65 percent](docs/bindings.png)
+
+## Working at your own pace
+
+| Command | Result |
+|---|---|
+| `./learn list` | See progress. Lessons are never locked. |
+| `./learn show 07` | Read the task and see which files to edit. |
+| `./learn hint 07` | Get increasingly specific suggestions. |
+| `./learn check 07` | Check just this lesson and record a pass. |
+| `./learn lint 07` | Get static diagnostics for the views. |
+| `./learn run 07` | Run your current version. |
+| `./learn solution 07` | Run the completed version without changing your files. |
+| `./learn diff 07` | Compare your work against the answer, line by line. |
+| `./learn check all` | Recheck your whole course. Expect failures for unfinished lessons. |
+| `./learn verify` | Build and check every reference answer in isolation. |
+
+Omit the number to use the first unfinished lesson. `verify` defaults to
+all answers. Without a terminal, plain `./learn` prints the next lesson once.
+
+Work directly in `exercises/NN-name/`. Leave `solution/` and `tst_lesson.qml`
+intact. CMake stages the reference versions in `build/solutions/answers/`
+using the same supporting files. A pass in `build/progress/` is tied to
+the contents of the exercise files. Further edits make that lesson eligible
+for another check. You can always rebuild progress with `./learn check all`.
+
+**Reloading** · Lessons 04–15 reload on QML saves and reset the scene's
+runtime state. Restart `./learn run NN` after changing C++ or CMake. Lesson
+03 and the two demos embed their QML, so rerun them after any source edit.

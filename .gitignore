@@ -1,0 +1,10 @@
+/build/
+/local/
+/.qtcreator/
+**/.qmlls.ini
+CMakeUserPresets.json
+
+.DS_Store
+
+*.local.*
+AGENTS.override.md
