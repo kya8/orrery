@@ -12,28 +12,36 @@ From this directory, run
 ./learn
 ```
 
-In a terminal this opens the first unfinished lesson and checks your work
-on save. **Your first failure is intentional.** In
+The first launch builds the C++23 terminal interface in `build/tui/`.
+It opens the first unfinished lesson and checks your work on save.
+**Your first failure is intentional.** In
 [lesson 01](exercises/01-kit/lesson.md) you'll teach CMake to pack the
-missing station identifier. Edit the file listed at the end of the lesson
-under `local/exercises/`. Keep the watcher open. Press **h** for hints,
-**l** for progress, **Enter** to retry or **q** to quit. A pass moves you
-to the next unfinished lesson.
+missing station identifier. Edit the local file shown below the lesson
+title. A pass advances to the next unfinished lesson after two seconds.
+Press any key during that pause to stay.
 
-Prefer to see QML first? Try these in two terminals.
+| Keys | Action |
+|---|---|
+| ↑ ↓ or j k | Scroll the current page. Page Up and Page Down also work. |
+| ← → or l | Switch lessons or browse the course. Enter opens a lesson. |
+| 1–5 or Tab | Switch between Lesson, Task, Hints, Output and Diff. |
+| e | Open the listed files in `$VISUAL`, `$EDITOR` or `vi`. |
+| Enter | Check now and watch for edits. |
+| r or s | Run your version or the solution. Press again to close. |
+| m or b | Launch Lunar Observatory or Binding bench. |
+| ? or q | Show shortcuts or quit. |
+
+Prefer to see QML first? Open lesson 04 and press **r** to preview it.
 
 ```sh
-./learn watch 04
-```
-
-```sh
-./learn run 04
+./learn tui 04
 ```
 
 Tap the finder, then center the planet in
 `local/exercises/04-objects/Main.qml`. The preview rebuilds the scene
 on each QML save. The check zooms and resizes it to catch fixed coordinates.
-A numbered watcher stops after that exercise passes.
+`./learn tui 04` stays open after a pass. Use `./learn watch 04` to exit
+when that exercise passes.
 
 The workspace uses C++23, CMake 3.25+, Ninja and desktop Qt 6.8+ with Quick,
 Quick Controls, Quick Test and the QML tools. The presets pick up
@@ -99,6 +107,9 @@ After 11, come back to see how C++ supplies an existing object to QML.
 
 Omit the number to use the first unfinished lesson. `verify` defaults to
 all answers. Without a terminal, plain `./learn` prints the next lesson once.
+In a terminal, `show`, `hint` and `list` open the reader. Use
+`./learn --plain show 07` for text output. Piping output keeps the text
+interface automatically. Set `NO_COLOR=1` for a monochrome interface.
 
 **Your work** · `./learn show 07` creates your copy in
 `local/exercises/07-signals/`. Running, watching or checking a lesson also

@@ -14,6 +14,22 @@ if(NOT Qt6_ROOT AND NOT DEFINED ENV{Qt6_ROOT} AND NOT CMAKE_PREFIX_PATH
     list(SORT kits COMPARE NATURAL ORDER DESCENDING)
     list(PREPEND CMAKE_PREFIX_PATH ${kits})
 endif()
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
+option(WORKSHOP_TUI_ONLY "Build the terminal UI independently of the exercises" OFF)
+if(UNIX)
+    add_executable(workshop
+        src/tui/main.cpp
+        src/tui/screen.cpp
+        src/tui/markdown.cpp
+        src/tui/terminal.cpp
+    )
+    target_link_libraries(workshop PRIVATE Qt6::Core)
+endif()
+if(WORKSHOP_TUI_ONLY)
+    # A half-written exercise CMakeLists.txt must not break the launcher.
+    return()
+endif()
+
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 QuickTest Test)
 qt_standard_project_setup(REQUIRES 6.8)
 message(STATUS "Qt ${Qt6_VERSION} from ${Qt6_DIR}")

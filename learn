@@ -11,6 +11,7 @@ help_text() {
     cat <<'HELP'
 QML Workshop   ·   ./learn [command] [lesson number]
 
+  tui          Open the interactive workshop (press ? for shortcuts)
   list         Show the course and your progress
   show         Read a lesson and find the files to edit
   watch        Check on save, then advance (with a number, stop after that lesson)
@@ -27,7 +28,7 @@ QML Workshop   ·   ./learn [command] [lesson number]
 
 Edit your copies in local/exercises/. Only reset overwrites your edits.
 Without a number, start at the first unfinished lesson.
-Try ./learn watch 04 in one terminal and ./learn run 04 in another.
+Use ./learn --plain <command> for the text interface.
 HELP
 }
 
@@ -199,10 +200,33 @@ watch_work() {
     done
 }
 
+plain=false
+if [[ ${1:-} == --plain ]]; then plain=true; shift; fi
 command=${1:-watch}
 number=${2:-}
-if [[ $# -eq 0 && ! -t 0 ]]; then command=show; fi
+if [[ $# -eq 0 && ( ! -t 0 || ! -t 1 ) ]]; then command=show; fi
 if [[ $# -gt 2 ]]; then help_text >&2; exit 2; fi
+
+case $command in
+    tui|watch|show|hint|list)
+        if [[ $plain == false && -t 0 && -t 1 ]]; then
+            preset=tui
+            if [[ ! -x build/tui/bin/workshop ]]; then
+                echo "Building the terminal interface ..."
+            fi
+            build_target workshop
+            exec build/tui/bin/workshop "$command" "$number"
+        elif [[ $command == tui ]]; then
+            echo "The workshop needs an interactive terminal." >&2
+            exit 2
+        fi ;;
+    --progress)
+        # Keep the progress format and checksum logic in one place.
+        for folder in "${lessons[@]}"; do
+            if passed "$folder"; then printf '%s\n' "${folder#exercises/}"; fi
+        done
+        exit ;;
+esac
 
 case $command in
     help|-h|--help) help_text; exit ;;

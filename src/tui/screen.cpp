@@ -1,0 +1,430 @@
+#include "screen.hpp"
+#include "markdown.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cwchar>
+
+namespace {
+
+// Terminal columns, not UTF-16 units. Handle surrogate pairs in paths or logs.
+int columns(QStringView text, qsizetype &i)
+{
+    const auto ch = text[i++];
+    if (ch.unicode() < 128)
+        return 1;
+    const auto cp = ch.isHighSurrogate() && i < text.size() && text[i].isLowSurrogate()
+        ? QChar::surrogateToUcs4(ch, text[i++]) : ch.unicode();
+    const int width = ::wcwidth(static_cast<wchar_t>(cp));
+    return width < 0 ? 1 : width;
+}
+
+QString fit(QStringView text, int width, bool ellipsis = true)
+{
+    if (width <= 0)
+        return {};
+    if (cell_width(text) <= width)
+        return text.toString();
+    int left = width - int(ellipsis);
+    qsizetype end = 0;
+    while (end < text.size()) {
+        auto next = end;
+        if ((left -= columns(text, next)) < 0)
+            break;
+        end = next;
+    }
+    return text.left(end).toString() + (ellipsis ? "…" : "");
+}
+
+enum class Paper { base, rail, code, bar, selected, cyan };
+
+// Choose the closest xterm-256 shade on terminals without true color.
+QString color(int index, const char *rgb)
+{
+    static const auto mode = qgetenv("COLORTERM");
+    return mode == "truecolor" || mode == "24bit" ? "2;" + QString(rgb) : "5;" + QString::number(index);
+}
+
+class Row {
+public:
+    explicit Row(int width, Paper background = Paper::base)
+        : limit_(width), background_(background) {}
+
+    void add(const QString &text, Tone tone = Tone::text, bool bold = false)
+    {
+        static const bool use_color = qgetenv("NO_COLOR").isEmpty();
+        static const QString foregrounds[]{
+            color(252, "208;220;234"), color(109, "149;177;200"), color(245, "130;153;178"),
+            color(231, "242;248;255"), color(80, "111;226;218"), color(114, "141;224;174"),
+            color(222, "255;216;145"), color(210, "255;148;132"), color(147, "194;181;255"),
+            color(233, "14;23;36")};
+        static const QString backgrounds[]{
+            color(233, "14;23;36"), color(234, "21;34;51"), color(235, "27;43;63"),
+            color(236, "33;53;75"), color(24, "24;81;98"), color(80, "111;226;218")};
+        if (text.isEmpty() || used_ >= limit_)
+            return;
+        const auto part = fit(text, limit_ - used_);
+        data_ += bold ? "\033[0;1" : "\033[0";
+        if (use_color)
+            data_ += ";38;" + foregrounds[int(tone)] + ";48;" + backgrounds[int(background_)];
+        else if (background_ == Paper::cyan || background_ == Paper::selected)
+            data_ += ";7";
+        data_ += 'm';
+        data_ += part;
+        used_ += cell_width(part);
+    }
+
+    void pad(int column)
+    {
+        if (const auto count = std::min(column, limit_) - used_; count > 0)
+            add(QString(count, ' '));
+    }
+
+    void paper(Paper value) { background_ = value; }
+    int column() const { return used_; }
+    int remaining() const { return limit_ - used_; }
+    QString finish() { pad(limit_); return data_; }
+
+private:
+    int limit_;
+    int used_ = 0;
+    Paper background_;
+    QString data_;
+};
+
+QString header(Screen &ui, int width)
+{
+    Row row(width, Paper::bar);
+    const int count = int(ui.lessons.size());
+    const int done = int(std::ranges::count(ui.lessons, true, &Lesson::passed));
+    row.add("  ◆  ", Tone::cyan, true);
+    row.add("QML Workshop", Tone::bright, true);
+    ui.controls.push_back({{0, 0, row.column(), 1}, "l"});
+    const int meter = width >= 74 ? count : 0;
+    const QString label = QString("  %1 / %2  ").arg(done).arg(count);
+    if (width >= 65) {
+        if (ui.browsing())
+            row.add("    /  Course", Tone::cyan);
+        else
+            row.add(ui.watching ? "    ● Watching" : "    ○ Reading", ui.watching ? Tone::green : Tone::muted);
+        if (!ui.browsing() && !ui.preview_key.isEmpty() && width >= 90) {
+            const int start = row.column() + 4;
+            row.add("    ▶ Preview", Tone::violet);
+            ui.controls.push_back({{start, 0, row.column() - start, 1}, ui.preview_key});
+        }
+    }
+    row.pad(width - meter - cell_width(label));
+    ui.controls.push_back({{row.column(), 0, row.remaining(), 1}, "l"});
+    if (meter) {
+        row.add(QString(done, QChar(u'█')), Tone::cyan, true);
+        row.add(QString(count - done, QChar(u'░')), Tone::faint);
+    }
+    row.add(label, Tone::bright, true);
+    return row.finish();
+}
+
+QStringList course(Screen &ui, int width, int height)
+{
+    const int selection = ui.browsing() ? ui.cursor : ui.current;
+    const int total = int(ui.lessons.size());
+    const bool spaced = height >= total + 8;
+    QStringList lines;
+    std::vector<int> lesson_rows;
+    for (int i = 0; i < total; ++i) {
+        const auto &item = ui.lessons[i];
+        const auto chapter = i == 0 ? "I    Qt essentials" : i == 3 ? "II   Qt Quick" : i == 10 ? "III  C++ interop" : "";
+        if (*chapter) {
+            if (spaced)
+                lines << Row(width, Paper::rail).finish();
+            Row title(width, Paper::rail);
+            title.add("  " + QString(chapter), Tone::cyan, true);
+            lines << title.finish();
+        }
+
+        const bool selected = i == selection;
+        lesson_rows.push_back(int(lines.size()));
+        Row row(width, selected ? Paper::selected : Paper::rail);
+        row.add(selected ? "▌" : " ", Tone::cyan, true);
+        row.add(item.passed ? " ✓ " : selected ? " › " : "   ", item.passed ? Tone::green : Tone::bright, true);
+        row.add(item.id() + "  ", selected ? Tone::bright : Tone::faint);
+        auto label = item.title;
+        if (cell_width(label) >= row.remaining()) {
+            if (item.id() == "01") label = "Resources with CMake";
+            if (item.id() == "02") label = "Signals and event loop";
+            if (item.id() == "03") label = "Modules and qmllint";
+        }
+        row.add(label, selected ? Tone::bright : Tone::text, selected);
+        if (ui.browsing() && width >= 80) {
+            row.pad(width - 32);
+            row.add(item.files.join("  "), selected ? Tone::bright : Tone::muted);
+        }
+        lines << row.finish();
+    }
+
+    const int last = std::max(0, int(lines.size()) - height);
+    int start = std::clamp(lesson_rows[selection] - height / 2, 0, last);
+    if (!ui.browsing() && last > 0) {
+        ui.scrollable_sidebar = {0, 1, width, height};
+        if (ui.sidebar_scroll >= 0)
+            start = std::min(ui.sidebar_scroll, last);
+        ui.sidebar_scroll = start;
+    }
+    for (int i = 0; i < total; ++i) {
+        const int y = lesson_rows[i] - start;
+        if (y >= 0 && y < height)
+            ui.controls.push_back({{0, y + 1, width, 1}, "\r", i});
+    }
+    lines = lines.mid(start, height);
+    if (!ui.browsing() && height - lines.size() >= 5) {
+        while (lines.size() < height - 4)
+            lines << Row(width, Paper::rail).finish();
+        Row heading(width, Paper::rail);
+        heading.add("  Demos", Tone::cyan, true);
+        lines << heading.finish();
+        for (const auto &[key, title] : {std::pair{"m", "Lunar Observatory"}, std::pair{"b", "Binding bench"}}) {
+            Row row(width, Paper::rail);
+            row.add("    " + QString(key) + "   ", Tone::violet, true);
+            row.add(title);
+            ui.controls.push_back({{0, int(lines.size()) + 1, width, 1}, key});
+            lines << row.finish();
+        }
+    }
+    while (lines.size() < height)
+        lines << Row(width, Paper::rail).finish();
+    return lines;
+}
+
+std::vector<Line> log_lines(const QString &text, int width, bool diff)
+{
+    std::vector<Line> lines;
+    for (auto part : text.split('\n')) {
+        Tone tone = Tone::text;
+        if (part.startsWith("FAIL!") && part.contains("() ")) {
+            const auto function = part.section("::", 1).section("() ", 0, 0);
+            lines.push_back({{{"× " + function, Tone::red, true}}});
+            part = "  " + part.section("() ", 1);
+        } else if (diff && part.startsWith("@@"))
+            tone = Tone::cyan;
+        else if (diff && part.startsWith('+'))
+            tone = Tone::green;
+        else if ((diff && part.startsWith('-')) || part.contains("FAIL!") || part.contains("error:"))
+            tone = Tone::red;
+        else if (part.contains("Expected") || part.startsWith("Warning"))
+            tone = Tone::yellow;
+        else if (part.contains("Loc:") || part.startsWith("Checking "))
+            tone = Tone::muted;
+        else if (part.startsWith("Passed"))
+            tone = Tone::green;
+
+        // Keep identifiers intact where possible, even in long compiler output.
+        QStringView rest(part);
+        do {
+            auto chunk = fit(rest.left(width * 2), width, false);
+            if (chunk.size() < rest.size()) {
+                const auto space = chunk.lastIndexOf(' ');
+                if (space > width / 2)
+                    chunk.truncate(space + 1);
+            }
+            lines.push_back({{{chunk, tone}}});
+            rest = rest.sliced(chunk.size());
+        } while (!rest.isEmpty());
+    }
+    return lines;
+}
+
+std::vector<Line> content(const Screen &ui, int width)
+{
+    const auto &item = ui.active();
+    switch (ui.page) {
+    case Page::lesson: return markdown(item.reading, width);
+    case Page::task: return markdown(item.task, width);
+    case Page::hints: return markdown(item.hints, width);
+    case Page::output: return log_lines(ui.output, width, false);
+    case Page::diff: return log_lines(ui.diff, width, true);
+    case Page::help:
+        return markdown(
+            "## Navigate\n"
+            "- Scroll with the mouse wheel. Click a lesson, tab, file or footer control to open it.\n"
+            "- **↑ ↓** or **k j** scroll. **PgUp PgDn** move a page. **Home End** jump.\n"
+            "- **← →** switch lessons. **l** opens the course. **n** finds the next unfinished lesson.\n"
+            "- **Tab** cycles pages. **1–5** jump to a page. **Esc** returns to the lesson.\n"
+            "## Practice\n"
+            "- **e** edits the listed files in $VISUAL, $EDITOR or vi. Save and close to return.\n"
+            "- **Enter** checks your code. **r** runs your version. **s** runs the solution. Press again to stop.\n"
+            "- **m** opens Lunar Observatory. **b** opens Binding bench.\n"
+            "- **t** shows the task. **h** opens hints. **o** shows output. **d** compares with the solution.\n"
+            "- **v** runs qmllint. **x** asks before resetting this lesson.\n"
+            "- **?** closes this guide. **q** quits the workshop.", width);
+    }
+    return {};
+}
+
+QString shortcuts(Screen &ui, int width, int y)
+{
+    Row row(width, Paper::bar);
+    row.pad(2);
+    auto key = [&](const QString &keys, const QString &action, const QByteArray &shortcut) {
+        const int start = row.column();
+        row.add(keys, Tone::cyan, true);
+        if (!action.isEmpty())
+            row.add(" " + action, Tone::bright);
+        ui.controls.push_back({{start, y, row.column() - start, 1}, shortcut});
+        if (!action.isEmpty())
+            row.add("  ");
+    };
+    if (ui.confirm_reset) {
+        key("y", "Reset", "y");
+        key("Esc", "Cancel", "\033");
+    } else if (ui.browsing()) {
+        key("↑", "", "k");
+        key("↓", "Move", "j");
+        key("Enter", "Open", "\r");
+        key("Esc", "Back", "\033");
+    } else {
+        key("↑", "", "k");
+        key("↓", "Scroll", "j");
+        if (width >= 79) {
+            key("←", "", "\033[D");
+            key("→", "Lesson", "\033[C");
+        }
+        key("l", "List", "l");
+        if (width >= 71)
+            key("h", "Hints", "h");
+        if (width >= 61)
+            key("e", "Edit", "e");
+        if (width >= 54)
+            key("r", "Run", "r");
+        key("↵", "Check", "\r");
+        if (width >= 91)
+            key("Tab", "Page", "\t");
+        key("?", "Keys", "?");
+    }
+    key("q", "Quit", "q");
+    return row.finish();
+}
+
+} // namespace
+
+int cell_width(QStringView text)
+{
+    int width = 0;
+    for (qsizetype i = 0; i < text.size();)
+        width += columns(text, i);
+    return width;
+}
+
+QStringList Screen::render(QSize size)
+{
+    controls.clear();
+    scrollable_sidebar = {};
+    const int w = size.width();
+    const int h = size.height();
+    if (!fits(size)) {
+        controls.push_back({{2, 1, 6, 1}, "q"});
+        return {fit(u"  QML Workshop  ·  Resize to 44×11", w), fit(u"  q Quit", w)};
+    }
+
+    const int height = h - 3;
+    const int side = w >= 100 ? std::clamp(w / 3, 32, 46) : 0;
+    QStringList rows{header(*this, w)};
+    if (browsing()) {
+        rows += course(*this, w, height);
+    } else {
+        const auto sidebar = side ? course(*this, side, height) : QStringList{};
+        const int pane = w - side;
+        const int margin = std::max(pane >= 65 ? 3 : 1, (pane - 98) / 2);
+        const int width = pane - 2 * margin - 2;
+        const bool roomy = h >= 20;
+        const int top = roomy ? 5 : 3;
+        const auto &item = active();
+        const auto lines = content(*this, width);
+        const int total = int(lines.size());
+        page_size = height - top;
+        scroll = std::clamp(scroll, 0, std::max(0, total - page_size));
+        const int thumb = total > page_size ? std::max(1, page_size * page_size / total) : 0;
+        const int first = thumb ? (page_size - thumb) * scroll / (total - page_size) : 0;
+        if (thumb) {
+            controls.push_back({{w - 1, top + 1, 1, first}, "\033[5~"});
+            controls.push_back({{w - 1, top + 1 + first + thumb, 1, page_size - first - thumb}, "\033[6~"});
+        }
+
+        for (int y = 0; y < height; ++y) {
+            Row row(pane);
+            row.pad(margin);
+            if (y == int(roomy)) {
+                row.add(item.id() + "   ", Tone::cyan, true);
+                row.add(item.title, Tone::bright, true);
+            } else if (y == int(roomy) + 1) {
+                const int start = row.column();
+                row.add("Edit ", Tone::muted, true);
+                if (cell_width(item.folder() + "/" + item.files.join("  ")) <= row.remaining())
+                    row.add(item.folder() + "/", Tone::muted);
+                controls.push_back({{side + start, y + 1, row.column() - start, 1}, "e"});
+                for (int i = 0; i < item.files.size(); ++i) {
+                    if (i)
+                        row.add("  ");
+                    const int file_start = row.column();
+                    row.add(item.files[i], Tone::yellow);
+                    controls.push_back({{side + file_start, y + 1, row.column() - file_start, 1}, "e", i});
+                }
+            } else if (y == int(roomy) + 2) {
+                constexpr std::array labels{"Lesson", "Task", "Hints", "Output", "Diff"};
+                if (page == Page::help) {
+                    const int start = row.column();
+                    row.add("Keyboard shortcuts   ·   Esc to return", Tone::cyan, true);
+                    controls.push_back({{side + start, y + 1, row.column() - start, 1}, "\033"});
+                }
+                for (int i = 0; page != Page::help && i < int(labels.size()); ++i) {
+                    const bool selected = i == int(page);
+                    const QString label = QString::number(i + 1) + " " + labels[i];
+                    const int start = row.column();
+                    if (selected)
+                        row.paper(Paper::cyan);
+                    row.add(pane >= 64 ? " " + label + " " : label,
+                            selected ? Tone::ink : Tone::muted, selected);
+                    controls.push_back({{side + start, y + 1, row.column() - start, 1}, QByteArray::number(i + 1)});
+                    row.paper(Paper::base);
+                    row.add(" ");
+                }
+                const QString position = QString("%1–%2 / %3")
+                    .arg(scroll + 1).arg(std::min(scroll + page_size, total)).arg(total);
+                if (cell_width(position) + margin <= row.remaining()) {
+                    row.pad(pane - margin - cell_width(position));
+                    row.add(position, Tone::faint);
+                }
+            } else if (y >= top) {
+                const int i = y - top + scroll;
+                if (i < total) {
+                    const auto &line = lines[i];
+                    if (line.code) {
+                        row.paper(Paper::code);
+                        row.add("│ ", Tone::muted);
+                    }
+                    for (const auto &span : line.spans)
+                        row.add(span.text, span.tone, span.bold);
+                    row.pad(pane - margin);
+                    row.paper(Paper::base);
+                }
+                if (thumb) {
+                    row.pad(pane - 1);
+                    const bool here = y - top >= first && y - top < first + thumb;
+                    row.add(here ? "┃" : "│", here ? Tone::cyan : Tone::faint);
+                }
+            }
+            rows << (side ? sidebar[y] : QString{}) + row.finish();
+        }
+    }
+    Row message(w, Paper::code);
+    if (confirm_reset) {
+        controls.clear(); // Only the confirmation footer is interactive.
+        message.add("  Reset " + active().name + " and discard your edits? [y/N]", Tone::yellow, true);
+    } else if (browsing()) {
+        message.add("  " + lessons[cursor].id() + "   ", Tone::cyan, true);
+        message.add(lessons[cursor].title, Tone::bright, true);
+    } else {
+        message.add("  ● " + status + "   ", accent, true);
+        message.add(detail);
+    }
+    rows << message.finish() << shortcuts(*this, w, h - 1);
+    return rows;
+}
