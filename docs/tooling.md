@@ -8,7 +8,14 @@ directly through CMake and CTest.
 
 ## Select a kit
 
+CMake reads the `Qt6_ROOT` environment variable when it looks for Qt.
+For a local installation, set it to the desktop kit directory containing
+`bin`, `lib` and `qml`. Skip the export if CMake already finds your kit.
+The launcher, all three presets and both standalone demos use the same
+setting.
+
 ```sh
+export Qt6_ROOT="/path/to/your/qt-kit"
 cmake --list-presets
 cmake --preset dev
 cmake --build --preset dev
@@ -20,19 +27,18 @@ The build uses those files and includes the demos, preview, Qt Quick
 Test host and interop plugins. A build can succeed with unfinished
 lessons. A check asks whether the behavior is right.
 
-The root [CMakeLists.txt](../CMakeLists.txt) looks for a desktop kit under
-`~/dev/Qt/` if you haven't selected one. Confirm the reported Qt version
-and path in the configure output. To switch to a specific installation,
-refresh the matching preset caches. Your edits live outside the build tree.
+Confirm the reported Qt version and path in the configure output.
+CMake caches the kit for each build directory. To switch kits, export
+the new `Qt6_ROOT` and refresh the presets you use. Your edits live
+outside the build tree.
 
 ```sh
-kit="$HOME/dev/Qt/6.12.1/macos"
-"$kit/bin/qtpaths" --qt-version
-cmake --fresh --preset dev -DQt6_ROOT="$kit"
-cmake --fresh --preset solutions -DQt6_ROOT="$kit"
+"$Qt6_ROOT/bin/qtpaths" --qt-version
+cmake --fresh --preset tui
+cmake --fresh --preset dev
+cmake --fresh --preset solutions
 ```
 
-`Qt6_ROOT` is the installation prefix containing `bin`, `lib` and `qml`.
 The imported targets select headers, definitions and libraries from that
 installation. Use its matching tools to inspect the output. The project
 uses C++23 with compiler extensions disabled.
@@ -93,7 +99,7 @@ The module can therefore be reused by the preview and the check host.
   `preview` binary itself expects a file and an import path.
 - **Other editors** — Point clangd at `build/dev/compile_commands.json`.
   After building, configure your editor's QML language server with the
-  executable `~/dev/Qt/6.12.1/macos/bin/qmlls` and arguments
+  executable at `$Qt6_ROOT/bin/qmlls` and arguments
   `-b <absolute path to build/dev> -I <absolute path to build/dev/qml>`.
   The first argument provides build information and the second resolves
   the custom modules.
@@ -106,7 +112,7 @@ The module can therefore be reused by the preview and the check host.
   stdout. You can compare it with your copy before choosing an in-place edit.
 
 ```sh
-"$HOME/dev/Qt/6.12.1/macos/bin/qmlformat" local/exercises/05-bindings/Main.qml
+"$Qt6_ROOT/bin/qmlformat" local/exercises/05-bindings/Main.qml
 ```
 
 ### Follow a failing check
@@ -146,9 +152,10 @@ The checks run offscreen. `./learn run` uses a normal desktop window.
 
 ## Optional API lookup without a network
 
-The installed HTML manuals are under `~/dev/Qt/Docs/Qt-6.12.1/` on this
-machine. Open the following relative files in a browser or use Qt Creator's
-Help mode to search a class or QML type.
+If you installed the HTML manuals, find their directory with
+`"$Qt6_ROOT/bin/qtpaths" --query QT_INSTALL_DOCS`. Open the following
+relative files in a browser or use Qt Creator's Help mode to search a
+class or QML type.
 
 - Build commands — `qtcore/qt-add-resources.html` and `qtqml/qt-add-qml-module.html`
 - Lifetimes and signals — `qtcore/objecttrees.html` and `qtcore/signalsandslots.html`

@@ -6,11 +6,17 @@ answers and both demos live here locally.
 
 ## Start here
 
-From this directory, run
+Use C++23, CMake 3.25+, Ninja and desktop Qt 6.8+ with Quick, Quick Controls,
+Quick Test and the QML tools. If Qt is outside CMake's search paths, set
+`Qt6_ROOT` to the kit directory containing `bin`, `lib` and `qml` before
+the first build. Replace the example path with your own.
 
 ```sh
+export Qt6_ROOT="/path/to/your/qt-kit"
 ./learn
 ```
+
+To switch kits or set up an IDE, see [Builds and tools](docs/tooling.md).
 
 The first launch builds the C++23 terminal interface in `build/tui/`.
 It opens the first unfinished lesson and checks your work on save.
@@ -42,11 +48,6 @@ Tap the finder, then center the planet in
 on each QML save. The check zooms and resizes it to catch fixed coordinates.
 `./learn tui 04` stays open after a pass. Use `./learn watch 04` to exit
 when that exercise passes.
-
-The workspace uses C++23, CMake 3.25+, Ninja and desktop Qt 6.8+ with Quick,
-Quick Controls, Quick Test and the QML tools. The presets pick up
-`~/dev/Qt/6.12.1/macos` on this machine. No environment changes are needed.
-For a different kit or an IDE, see [Builds and tools](docs/tooling.md).
 
 ## Course map
 

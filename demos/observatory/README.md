@@ -20,11 +20,12 @@ This is an idealized 29.53-day cycle with the waxing side on the right. Day zero
 
 ## Build the same app independently
 
-From the workspace root with the local macOS kit, use a separate build directory. Repeat the last two commands after edits because the executable embeds its QML.
+From the workspace root, use the same [Qt kit](../../docs/tooling.md)
+and a separate build directory. Repeat the last two commands after edits
+because the executable embeds its QML.
 
 ```sh
-cmake -S demos/observatory -B build/lunar -G Ninja \
-  -DCMAKE_PREFIX_PATH="$HOME/dev/Qt/6.12.1/macos"
+cmake -S demos/observatory -B build/lunar -G Ninja
 cmake --build build/lunar --target observatory observatory_qmllint
 ./build/lunar/observatory
 ```

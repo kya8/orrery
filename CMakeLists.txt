@@ -7,13 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 
-# Prefer an explicitly chosen kit. Otherwise try the local Qt installer layout.
-if(NOT Qt6_ROOT AND NOT DEFINED ENV{Qt6_ROOT} AND NOT CMAKE_PREFIX_PATH
-   AND NOT DEFINED ENV{CMAKE_PREFIX_PATH} AND NOT Qt6_DIR)
-    file(GLOB kits "$ENV{HOME}/dev/Qt/6.*/macos" "$ENV{HOME}/dev/Qt/6.*/gcc_64")
-    list(SORT kits COMPARE NATURAL ORDER DESCENDING)
-    list(PREPEND CMAKE_PREFIX_PATH ${kits})
-endif()
+# find_package honors the Qt6_ROOT environment variable for local kits.
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
 option(WORKSHOP_TUI_ONLY "Build the terminal UI independently of the exercises" OFF)
 if(UNIX)

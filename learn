@@ -29,6 +29,7 @@ QML Workshop   ·   ./learn [command] [lesson number]
 Edit your copies in local/exercises/. Only reset overwrites your edits.
 Without a number, start at the first unfinished lesson.
 Use ./learn --plain <command> for the text interface.
+If CMake can't find Qt, export Qt6_ROOT pointing to your desktop Qt kit.
 HELP
 }
 
