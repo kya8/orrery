@@ -12,9 +12,6 @@ inline constexpr auto launcher = ".\\orrery.ps1";
 inline constexpr auto launcher = "./orrery";
 #endif
 
-// Preserve the existing QML workspaces and out-of-source build trees.
-inline constexpr auto legacy_layout = "qml";
-
 struct Lesson {
     QString name;
     QString chapter;
@@ -60,11 +57,11 @@ struct Course {
     std::vector<Demo> demos;
 
     QString root() const { return "workshops/" + name; }
+    QString build_root() const { return "build/" + root(); }
     QStringList runner_names() const;
     void use_runner(const QString &selected);
     QString launcher() const;
     QStringList arguments() const;
-    QString build_root() const;
 };
 
 using Sources = std::map<QString, QByteArray>;

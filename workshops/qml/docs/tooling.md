@@ -38,8 +38,9 @@ cmake --preset dev
 cmake --build --preset dev
 ```
 
-Configuring `dev` copies missing exercise files into `local/exercises/`.
-Edit those copies in your editor or IDE. Reconfiguring preserves them.
+Configuring `dev` copies missing exercise files into
+`local/workshops/qml/exercises/`. Edit those copies in your editor or IDE.
+Reconfiguring preserves them.
 The build uses those files and includes the demos, preview, Qt Quick
 Test host and interop plugins. A build can succeed with unfinished
 lessons. A check asks whether the behavior is right.
@@ -76,9 +77,9 @@ records progress.
 
 **Reference builds** use a second preset.
 [Lessons.cmake](../../../runners/qt/Lessons.cmake) stages the tracked
-answers and support code in `build/solutions/answers/`, independently of
-your local edits. Run the following for a complete working build even
-while your own solutions are in progress.
+answers and support code in `build/workshops/qml/solutions/answers/`,
+independently of your local edits. Run the following for a complete working
+build even while your own solutions are in progress.
 
 ```sh
 cmake --preset solutions
@@ -92,26 +93,30 @@ cmake --build --preset solutions --target run_15
 Choose a build step and locate the symbol in the generated file. The exact
 intermediate paths can vary by Qt version.
 
-- `moc` — Build `lesson_02` and search below `build/dev/lessons/02-events` for
-  `moc_beacon.cpp`. Find the implementation of `Beacon::pulse`.
+- `moc` — Build `lesson_02` and search below
+  `build/workshops/qml/dev/lessons/02-events` for `moc_beacon.cpp`. Find
+  the implementation of `Beacon::pulse`.
 - `rcc` — Build the solution to 01. Find `qrc_station_data.cpp` below
-  `build/solutions/lessons/01-kit` and trace how the resource is registered.
-- **QML compilation** — In `build/dev/lessons/03-tools/.rcc/qmlcache/` inspect
+  `build/workshops/qml/solutions/lessons/01-kit` and trace how the resource
+  is registered.
+- **QML compilation** — In
+  `build/workshops/qml/dev/lessons/03-tools/.rcc/qmlcache/` inspect
   `lesson_03_Main_qml.cpp`. Qt can compile eligible bindings to C++ and keep
   bytecode for others.
 - **Type registration** — Find `lesson_11_qmltyperegistrations.cpp` in
-  `build/dev/lessons/11-properties`. Look for the module URI.
+  `build/workshops/qml/dev/lessons/11-properties`. Look for the module URI.
 - **Tooling metadata** — Open
-  `build/dev/qml/Lab/Properties/lesson_11.qmltypes`. Find `seconds` and compare
-  its reader, writer and notification with
+  `build/workshops/qml/dev/qml/Lab/Properties/lesson_11.qmltypes`.
+  Find `seconds` and compare its reader, writer and notification with
   [exposure.hpp](../exercises/11-properties/exposure.hpp).
 
 `qt_add_qml_module` ties these steps together. Lesson 03 and the demos attach
 a module directly to an executable. In 11–15, each C++ implementation is
 a shared library plus a loadable plugin. For example, `import Lab.Properties`
 resolves to `Lab/Properties/qmldir` beneath an import root. The preview passes
-`build/dev/qml` as that root and reads `Main.qml` from the exercise folder.
-The module can therefore be reused by the preview and the check host.
+`build/workshops/qml/dev/qml` as that root and reads `Main.qml` from the
+exercise folder. The module can therefore be reused by the preview and
+the check host.
 
 ## Edit and diagnose
 
@@ -119,22 +124,24 @@ The module can therefore be reused by the preview and the check host.
   `dev` preset. Select `observatory` or `bindings` for a complete app.
   For an exercise use `./orrery qml run NN` or the CMake target `run_NN`. The
   `preview` binary itself expects a file and an import path.
-- **Other editors** — Point clangd at `build/dev/compile_commands.json`.
+- **Other editors** — Point clangd at
+  `build/workshops/qml/dev/compile_commands.json`.
   After building, configure your editor's QML language server with the
   executable at `$Qt6_ROOT/bin/qmlls` and arguments
-  `-b <absolute path to build/dev> -I <absolute path to build/dev/qml>`.
+  `-b <absolute path to build/workshops/qml/dev>` and
+  `-I <absolute path to build/workshops/qml/dev/qml>`.
   The first argument provides build information and the second resolves
   the custom modules.
 - **Debugger** — Break at `Exposure::set_seconds`. Start
-  `build/dev/bin/preview` with arguments
-  `local/exercises/11-properties/Main.qml` and the absolute path of
-  `build/dev/qml`. Press **+ 5 s** and step until
+  `build/workshops/qml/dev/bin/preview` with arguments
+  `local/workshops/qml/exercises/11-properties/Main.qml` and the absolute path
+  of `build/workshops/qml/dev/qml`. Press **+ 5 s** and step until
   the function returns. A QML write arrives in the C++ setter.
 - **Formatting** — The following command prints a reformatted document to
   stdout. You can compare it with your copy before choosing an in-place edit.
 
 ```sh
-"$Qt6_ROOT/bin/qmlformat" local/exercises/05-bindings/Main.qml
+"$Qt6_ROOT/bin/qmlformat" local/workshops/qml/exercises/05-bindings/Main.qml
 ```
 
 ### Follow a failing check
@@ -151,8 +158,10 @@ For detailed output from an individual test function, run
 ```sh
 cmake --build --preset dev --target prepare_07
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-  build/dev/bin/quick_checks -import "$PWD/build/dev/qml" \
-  -input local/exercises/07-signals/tst_lesson.qml Burst::test_payload -v2
+  build/workshops/qml/dev/bin/quick_checks \
+  -import "$PWD/build/workshops/qml/dev/qml" \
+  -input local/workshops/qml/exercises/07-signals/tst_lesson.qml \
+  Burst::test_payload -v2
 ```
 
 The [test host](../../../runners/qt/quick_checks.cpp) uses Qt Quick Test's

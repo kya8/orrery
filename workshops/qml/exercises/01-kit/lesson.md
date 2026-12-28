@@ -25,7 +25,8 @@ object for a console program. Here we can do the work synchronously.
 
 ## Your edit
 
-Read `main.cpp`, then edit **local/exercises/01-kit/CMakeLists.txt**. Use
+Read `main.cpp`, then edit
+**local/workshops/qml/exercises/01-kit/CMakeLists.txt**. Use
 `qt_add_resources` to embed `call-sign.txt` in `lesson_01`. Give the set a
 unique name such as `station_data` and use the prefix `/station`. Here's the
 same pattern with a different file and target.
@@ -47,7 +48,7 @@ path independently of the process's working directory.
 ```sh
 cmake --preset dev
 cmake --build --preset dev --target lesson_01 --verbose
-(cd / && "$OLDPWD/build/dev/bin/lesson_01")
+(cd / && "$OLDPWD/build/workshops/qml/dev/bin/lesson_01")
 ```
 
 Run these from the workspace root. On the first build after your edit, look for

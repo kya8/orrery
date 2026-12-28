@@ -10,6 +10,10 @@ desktop Qt kit also needs Qt Quick, Quick Controls, Quick Test and the
 QML tools. For kit selection and IDE setup, see
 [Builds and tools](docs/tooling.md).
 
+If you have QML work from the earlier layout, move the `exercises/` and
+`progress/` folders from `local/` into `local/workshops/qml/` before
+starting. Keep any newer files already in the destination.
+
 **Your first failure is intentional.** In
 [lesson 01](exercises/01-kit/lesson.md) you'll teach CMake to pack the
 missing station identifier. Edit the local file shown below the lesson
@@ -23,8 +27,9 @@ Prefer to see QML first? Open lesson 04 and press **r** to preview it.
 ```
 
 Tap the finder, then center the planet in
-`local/exercises/04-objects/Main.qml`. The preview rebuilds the scene
-on each QML save. The check zooms and resizes it to catch fixed coordinates.
+`local/workshops/qml/exercises/04-objects/Main.qml`. The preview rebuilds
+the scene on each QML save. The check zooms and resizes it to catch fixed
+coordinates.
 `./orrery qml 04` stays open after a pass. Use `./orrery qml watch 04` to exit
 when that exercise passes.
 
@@ -90,9 +95,9 @@ After 11, come back to see how C++ supplies an existing object to QML.
 
 See [Practice](../../README.md#practice) for the shared controls.
 To inspect an exercise, run `./orrery qml show 07`. This prepares any
-missing files in `local/exercises/07-signals/`. Leave `tst_lesson.qml`
-intact so the checks keep working. Use `./orrery qml lint 07` to get
-static diagnostics for the views.
+missing files in `local/workshops/qml/exercises/07-signals/`. Leave
+`tst_lesson.qml` intact so the checks keep working. Use
+`./orrery qml lint 07` to get static diagnostics for the views.
 
 Lessons 04–15 reload on QML saves and reset the scene's runtime state.
 Restart `./orrery qml run NN` after changing C++ or CMake. Lesson 03

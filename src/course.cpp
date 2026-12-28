@@ -56,7 +56,7 @@ Lesson read_lesson(const Course &course, const QJsonObject &entry)
     require(id.size() == 2 && item.name.startsWith(id + "-") && slug(item.name),
             "Expected a lesson named " + id + "-<slug>, got " + item.name);
     item.source = course.root() + "/exercises/" + item.name;
-    item.local = course.name == legacy_layout ? "local" : "local/" + course.root();
+    item.local = "local/" + course.root();
     if (entry.contains("chapter"))
         item.chapter = field(entry, "chapter", item.name);
     if (entry.contains("short_title"))
@@ -139,11 +139,6 @@ QString Course::launcher() const
     if (runners.size() == 1 && qEnvironmentVariableIsEmpty("ORRERY_RUNNER"))
         return QString(::launcher) + " " + name;
     return (QStringList{::launcher} + arguments()).join(' ');
-}
-
-QString Course::build_root() const
-{
-    return name == legacy_layout ? "build" : "build/" + root();
 }
 
 QStringList workshops()

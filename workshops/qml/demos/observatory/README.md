@@ -51,7 +51,8 @@ and a separate build directory. Repeat the last two commands after edits
 because the executable embeds its QML.
 
 ```sh
-cmake -S workshops/qml/demos/observatory -B build/lunar -G Ninja
-cmake --build build/lunar --target observatory observatory_qmllint
-./build/lunar/observatory
+cmake -S workshops/qml/demos/observatory -B build/workshops/qml/lunar -G Ninja
+cmake --build build/workshops/qml/lunar \
+  --target observatory observatory_qmllint
+./build/workshops/qml/lunar/observatory
 ```

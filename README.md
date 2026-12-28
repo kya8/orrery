@@ -78,8 +78,7 @@ a retry with another runtime.
 Use `--plain` for text output. Run `./orrery --help` for all commands
 and `./orrery --version` to print the version.
 
-QML keeps its existing exercises and progress in `local/exercises/` and
-`local/progress/`. Other workshops have separate copies in
+Each workshop keeps its `exercises/` and `progress/` under
 `local/workshops/<name>/`. Switching runners keeps your work. A single
 `reset` discards edits to that lesson's starter files without prompting.
 Added files survive a reset. Deleting `build/` leaves your work intact.

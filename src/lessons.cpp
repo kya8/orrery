@@ -138,7 +138,7 @@ QByteArray fingerprint(const Lesson &item)
     QByteArray digest;
     for (const auto &[name, data] : snapshot(item))
         digest += QByteArray::number(checksum(data)) + " " + QByteArray::number(data.size())
-                  + " " + item.folder().toUtf8() + "/" + name.toUtf8() + "\n";
+                  + " " + name.toUtf8() + "\n";
     return digest;
 }
 
@@ -147,11 +147,18 @@ bool passed(const Lesson &item)
     const auto path = progress_path(item);
     if (!QFileInfo(path).size())
         return false;
-    // The shell grouped files by extension, while snapshot sorts by name.
     try {
         const auto digest = fingerprint(item);
-        return !digest.isEmpty() && std::ranges::is_permutation(
-            contents(path).trimmed().split('\n'), digest.trimmed().split('\n'));
+        auto saved = contents(path).trimmed().split('\n');
+        // Older cksum records include the workspace path and may be grouped
+        // by extension. Only the file names within this lesson matter.
+        for (auto &line : saved) {
+            if (const auto slash = line.lastIndexOf('/'); slash >= 0) {
+                const auto space = line.lastIndexOf(' ', slash);
+                line.remove(space + 1, slash - space);
+            }
+        }
+        return !digest.isEmpty() && std::ranges::is_permutation(saved, digest.trimmed().split('\n'));
     } catch (const std::runtime_error &) {
         // A missing or unreadable file cannot establish a pass.
         return false;

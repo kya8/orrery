@@ -9,17 +9,22 @@ target_link_libraries(preview PRIVATE Qt6::Quick Qt6::QuickControls2)
 qt_add_executable(quick_checks "${CMAKE_CURRENT_LIST_DIR}/quick_checks.cpp")
 target_link_libraries(quick_checks PRIVATE Qt6::QuickTest Qt6::Quick Qt6::QuickControls2)
 
-set(WORKSHOP_DIR "${CMAKE_SOURCE_DIR}/workshops/qml" CACHE PATH "Qt course directory")
 option(WORKSHOP_SOLUTIONS "Use reference answers in a separate build tree" OFF)
 if(WORKSHOP_SOLUTIONS)
     set(lesson_root "${CMAKE_BINARY_DIR}/answers")
-else()
-    set(WORKSHOP_WORKSPACE "${CMAKE_SOURCE_DIR}/local/exercises" CACHE PATH "Learner exercises")
+elseif(WORKSHOP_WORKSPACE)
     set(lesson_root "${WORKSHOP_WORKSPACE}")
+else()
+    get_filename_component(workshop_name "${WORKSHOP_DIR}" NAME)
+    set(lesson_root "${CMAKE_SOURCE_DIR}/local/workshops/${workshop_name}/exercises")
 endif()
 
-# Direct CMake and IDE builds also need source copies. The engine stages
-# isolated starter and wrong-answer variants before invoking this project.
+# Direct CMake and IDE builds prepare the full course. Orrery stages learner
+# files one lesson at a time, so refresh the target list as new folders appear.
+if(WORKSHOP_PRESTAGED)
+    file(GLOB staged CONFIGURE_DEPENDS RELATIVE "${lesson_root}" "${lesson_root}/*")
+endif()
+
 function(stage_lesson name)
     set(source "${WORKSHOP_DIR}/exercises/${name}")
     set(destination "${lesson_root}/${name}")
@@ -99,6 +104,9 @@ string(JSON count LENGTH "${course}" lessons)
 math(EXPR last "${count} - 1")
 foreach(index RANGE ${last})
     string(JSON name GET "${course}" lessons ${index} name)
+    if(WORKSHOP_PRESTAGED AND NOT name IN_LIST staged)
+        continue()
+    endif()
     string(JSON kind GET "${course}" lessons ${index} kind)
     add_lesson("${name}" "${kind}")
 endforeach()

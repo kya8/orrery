@@ -2,8 +2,8 @@
   "version": 6,
   "configurePresets": [
     {
-      "name": "dev",
-      "displayName": "Orrery · your exercises",
+      "name": "tui",
+      "displayName": "Orrery · terminal interface",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
@@ -12,14 +12,18 @@
       }
     },
     {
-      "name": "tui",
-      "displayName": "Orrery · terminal interface",
-      "inherits": "dev",
-      "cacheVariables": { "WORKSHOP_TUI_ONLY": "ON" }
+      "name": "dev",
+      "displayName": "QML · your exercises",
+      "inherits": "tui",
+      "binaryDir": "${sourceDir}/build/workshops/qml/${presetName}",
+      "cacheVariables": {
+        "WORKSHOP_DIR": "${sourceDir}/workshops/qml",
+        "WORKSHOP_PRESTAGED": "OFF"
+      }
     },
     {
       "name": "solutions",
-      "displayName": "Orrery · reference answers",
+      "displayName": "QML · reference answers",
       "inherits": "dev",
       "cacheVariables": { "WORKSHOP_SOLUTIONS": "ON" }
     }

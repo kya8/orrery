@@ -11,7 +11,7 @@ endif()
 
 # find_package honors the Qt6_ROOT environment variable for local kits.
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
-option(WORKSHOP_TUI_ONLY "Build the terminal UI independently of the exercises" OFF)
+set(WORKSHOP_DIR "" CACHE PATH "Qt workshop to build alongside the launcher")
 add_executable(orrery
     src/main.cpp
     src/course.cpp
@@ -38,8 +38,8 @@ add_executable(qt-runner runners/qt/main.cpp)
 target_link_libraries(qt-runner PRIVATE Qt6::Core)
 add_dependencies(orrery qt-runner)
 
-if(NOT WORKSHOP_TUI_ONLY)
-    # A half-written exercise CMakeLists.txt must not break the launcher.
+if(WORKSHOP_DIR)
+    # Only Qt workshop presets should configure editable exercises.
     enable_testing()
     include(runners/qt/Lessons.cmake)
 endif()

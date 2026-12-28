@@ -7,4 +7,4 @@
    path.
 3. Match the names exactly. `PREFIX "/station"` plus `FILES call-sign.txt`
    produces the path that `main.cpp` opens. Look for the generated
-   `qrc_station_data.cpp` below `build/dev/lessons/01-kit/`.
+   `qrc_station_data.cpp` below `build/workshops/qml/dev/lessons/01-kit/`.

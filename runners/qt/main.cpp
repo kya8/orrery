@@ -80,7 +80,7 @@ int dispatch(const QStringList &args)
     const auto &action = args[0], &course = args[1], &name = args[2], &folder = args[3], &variant = args[4];
     const bool demo = action == "demo" || action == "check-demo";
     const bool work = !demo && variant == "work";
-    const auto root = course == "workshops/qml" ? QString("build") : "build/" + course;
+    const auto root = "build/" + course;
     const auto build = demo ? root + "/solutions"
                      : work ? root + "/dev"
                             : QDir::cleanPath(folder + "/../..");
@@ -93,7 +93,7 @@ int dispatch(const QStringList &args)
                             "--log-level=WARNING", "-DWORKSHOP_DIR:PATH=" + QDir(course).absolutePath()};
         if (work)
             options << "-DWORKSHOP_WORKSPACE:PATH=" + QFileInfo(folder).absolutePath();
-        if (!demo && (variant == "starter" || variant == "wrong"))
+        if (work || variant == "starter" || variant == "wrong")
             options << "-DWORKSHOP_PRESTAGED=ON";
         if (run("cmake", options))
             return 1;
