@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exposure meter · Kepler 07</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      accent-color: #89ead9;
+      font: 1rem/1.5 system-ui, sans-serif;
+      color: #f1f6fe;
+      background: #0b1221;
+    }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+      margin: 0;
+    }
+    main {
+      width: min(31rem, 92vw);
+      margin-block: 1rem;
+      background: #162339;
+      border: 1px solid #30445f;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+    svg { width: 100%; display: block; }
+    section { padding: 1rem clamp(1.25rem, 6vw, 2.5rem) 2rem; }
+    h1 {
+      font-size: 0.8rem;
+      letter-spacing: 0.14em;
+      color: #89ead9;
+      text-transform: uppercase;
+    }
+    p { margin: 0; color: #b6c6dd; }
+    #clock { font-size: 3rem; font-weight: 600; color: #fff; }
+    progress, input { display: block; width: 100%; margin: 0.5rem 0; }
+    input { cursor: pointer; min-height: 1.5rem; }
+    label { display: flex; justify-content: space-between; margin-top: 1.5rem; }
+    output { color: #89ead9; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg viewBox="0 0 500 152" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop stop-color="#182440"/>
+          <stop offset="1" stop-color="#576a98"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#sky)" d="M0 0H500V152H0Z"/>
+      <path fill="#ffe6b2" d="M356 22a30 30 0 1 0 33 43 32 32 0 0 1-33-43Z"/>
+      <g fill="#d9ecff">
+        <circle cx="56" cy="52" r="1.5"/><circle cx="82" cy="27" r="1"/>
+        <circle cx="175" cy="42" r="1"/><circle cx="218" cy="65" r="1.5"/>
+        <circle cx="282" cy="19" r="1"/><circle cx="432" cy="36" r="1.5"/>
+        <circle cx="308" cy="78" r="1"/><circle cx="454" cy="86" r="1"/>
+      </g>
+      <path fill="#2e405d" d="M0 88 87 115 171 98 256 123 396 90 500 119V152H0Z"/>
+      <path fill="#162339" d="M0 137Q85 100 215 128T500 111V152H0Z"/>
+      <path fill="#162339" d="M90 124V96a38 38 0 0 1 76 0v28Z"/>
+      <path fill="none" stroke="#162339" stroke-width="11" d="M132 83l43-36"/>
+      <path stroke="#89ead9" stroke-width="3" d="M99 96h58m-24 12h15"/>
+    </svg>
+    <section>
+      <h1>Kepler 07 · Exposure meter</h1>
+      <p><output id="clock" for="frames seconds"></output> / 240 s</p>
+      <progress id="meter" max="240" aria-label="Exposure budget used"></progress>
+      <label for="frames">Frames <output id="count" for="frames"></output></label>
+      <input id="frames" type="range" min="1" max="10" value="3">
+      <label for="seconds">Seconds per frame <output id="time" for="seconds"></output></label>
+      <input id="seconds" type="range" min="5" max="60" step="5" value="20">
+    </section>
+  </main>
+  <script src="view.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "observation-log",
+  "private": true,
+  "scripts": {
+    "observe": "node run.mjs",
+    "observe:bun": "bun run run.mjs",
+    "test": "node --test observation.test.mjs",
+    "test:bun": "node --test observation.test.mjs"
+  }
+}

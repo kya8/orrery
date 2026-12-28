@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Night shift · Observatory</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="session.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <p class="label">Observatory simulator</p>
+            <h1>Night shift</h1>
+            <p id="status" role="status"></p>
+        </div>
+        <svg viewBox="0 0 420 160" aria-hidden="true" fill="none">
+            <defs>
+                <pattern id="stars" width="123" height="69" patternUnits="userSpaceOnUse">
+                    <path d="M23 21h1m44 8h1m42 31h1M39 50h1M100 8h1" stroke="#93acc5"/>
+                </pattern>
+            </defs>
+            <path d="M0 0H420V160H0Z" fill="url(#stars)"/>
+            <path d="M12 148Q198 -61 408 121" stroke="#44627e" stroke-dasharray="3 5"/>
+            <g class="star" data-target="Rigel" transform="translate(99 72)">
+                <circle r="11"/><circle r="3"/><text y="-20">Rigel</text>
+            </g>
+            <g class="star" data-target="Vega" transform="translate(204 36)">
+                <circle r="11"/><circle r="3"/><text y="29">Vega</text>
+            </g>
+            <g class="star" data-target="Altair" transform="translate(329 67)">
+                <circle r="11"/><circle r="3"/><text y="-20">Altair</text>
+            </g>
+            <path d="M0 152L105 112L147 129L224 97L297 132L369 105L420 130V160H0" fill="#233958"/>
+            <path d="M0 157L101 134L126 141L193 121L276 139L306 119L420 150V160H0" fill="#304e6c"/>
+            <g stroke="#90d8d6" fill="#112336">
+                <path d="M189 133V111a18 18 0 0 1 36 0v22Z"/>
+                <path d="M188 111h38m-31 7h5m4 0h5m4 0h5"/>
+                <path d="M206 94l13 -14 5 5 -13 13z"/>
+            </g>
+            <path d="M0 160L153 132L206 126L261 131L302 144L392 134L420 141V160Z" fill="#111d2e"/>
+        </svg>
+    </header>
+
+    <section class="budget" aria-labelledby="budget-title">
+        <div class="line">
+            <h2 id="budget-title">Exposure budget</h2>
+            <span><strong id="total"></strong> / <span id="limit"></span></span>
+        </div>
+        <div class="track" aria-hidden="true">
+            <div id="planned"></div>
+            <div id="elapsed"></div>
+        </div>
+        <div class="line legend">
+            <span id="captured"></span><span id="remaining"></span>
+            <span id="balance"></span>
+        </div>
+    </section>
+
+    <div class="columns">
+        <form id="job">
+            <h2>New exposure</h2>
+            <label for="target">Target</label>
+            <select id="target">
+                <option>Altair</option><option>Vega</option><option>Rigel</option>
+            </select>
+            <label for="frames">Frames <output id="count" for="frames"></output></label>
+            <input id="frames" type="range" min="1" max="10" value="4">
+            <label for="seconds">Per frame <output id="time" for="seconds"></output></label>
+            <input id="seconds" type="range" min="5" max="60" step="5" value="30">
+            <button id="add" class="primary">Add to queue</button>
+        </form>
+
+        <section aria-labelledby="queue-title">
+            <div class="line">
+                <h2 id="queue-title">Capture queue</h2>
+                <button id="reset">Reset</button>
+            </div>
+            <ol id="queue"></ol>
+            <template id="row">
+                <li>
+                    <strong></strong>
+                    <span class="dots" aria-hidden="true"></span>
+                    <span class="duration"></span>
+                    <button title="Remove from queue">×</button>
+                </li>
+            </template>
+            <p id="log"></p>
+            <div class="controls">
+                <button id="step">Step</button>
+                <button id="auto">Auto</button>
+                <small>Auto takes one frame each second.</small>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

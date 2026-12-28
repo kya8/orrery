@@ -1,0 +1,96 @@
+{
+  "title": "JavaScript & TypeScript",
+  "runners": [
+    {"name": "node", "command": ["node", "runners/node/run.mjs"], "minimum_version": "24.0"},
+    {"name": "bun", "command": ["bun", "--no-install", "run", "runners/node/run.mjs"], "minimum_version": "1.5"}
+  ],
+  "requires": ["Node.js 24+ and npm or Bun 1.5+", "TypeScript in runners/node", "browser for previews"],
+  "demos": [
+    {"name": "night-shift", "title": "Night shift", "key": "m"},
+    {"name": "pulses", "title": "Pulses", "key": "b"}
+  ],
+  "lessons": [
+    {
+      "name": "01-budget",
+      "chapter": "I    JavaScript",
+      "files": ["budget.mjs"],
+      "console": true,
+      "failure": "Recompute the duration for each exposure.",
+      "wrong_failure": "Keep the full duration beyond the budget."
+    },
+    {
+      "name": "02-targets",
+      "files": ["targets.mjs"],
+      "console": true,
+      "failure": "Queue only targets at or above 30 degrees.",
+      "wrong_failure": "Give each queued target its own object."
+    },
+    {
+      "name": "03-events",
+      "files": ["events.mjs"],
+      "console": true,
+      "failure": "Wait for the last exposure before returning.",
+      "wrong_failure": "Finish one exposure before starting the next."
+    },
+    {
+      "name": "04-plan",
+      "chapter": "II   Input and events",
+      "files": ["plan.mts"],
+      "console": true,
+      "failure": "Accept a valid exposure plan.",
+      "wrong_failure": "Reject invalid input at runtime."
+    },
+    {
+      "name": "05-view",
+      "files": ["view.js"],
+      "console": true,
+      "failure": "Update the display as the frame count changes.",
+      "wrong_failure": "Listen to the seconds control as well."
+    },
+    {
+      "name": "06-closures",
+      "files": ["log.mjs"],
+      "console": true,
+      "failure": "Advance the serial on every call.",
+      "wrong_failure": "Give each new log its own counter."
+    },
+    {
+      "name": "07-structure",
+      "chapter": "III  TypeScript",
+      "files": ["label.mts"],
+      "console": true,
+      "failure": "Property 'magnitude' is missing",
+      "wrong_failure": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "name": "08-generics",
+      "files": ["best.mts"],
+      "console": true,
+      "failure": "Type 'string' is not assignable to type 'number'.",
+      "wrong_failure": "Compare negative scores too."
+    },
+    {
+      "name": "09-states",
+      "files": ["state.mts"],
+      "console": true,
+      "failure": "is not assignable to type 'never'.",
+      "wrong_failure": "Keep fault code zero."
+    },
+    {
+      "name": "10-tooling",
+      "chapter": "IV   Tools and integration",
+      "short_title": "Node and Bun scripts",
+      "files": ["package.json"],
+      "console": true,
+      "failure": "Use Node's test runner for the test script.",
+      "wrong_failure": "Use Bun's test runner for the test:bun script."
+    },
+    {
+      "name": "11-capstone",
+      "files": ["shift.mts"],
+      "console": true,
+      "failure": "Await every frame in queue order, including an exact fit.",
+      "wrong_failure": "Stop before starting a frame that would exceed the budget."
+    }
+  ]
+}

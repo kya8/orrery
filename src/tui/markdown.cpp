@@ -62,10 +62,11 @@ void paragraph(std::vector<Line> &out, const QString &text, int width,
 
 void code_line(std::vector<Line> &out, QString line, int width)
 {
-    // Shared lexical cues in the QML, C++, CMake and shell examples.
+    // Shared lexical cues for fenced code examples.
     static const QRegularExpression tokens{
-        R"((//.*)|("[^"]*")|)"
-        R"((\b(?:readonly|required|property|signal|function|int|real|bool|string|return|const|true|false)\b)|)"
+        R"((//.*)|("[^"]*"|'[^']*'|`[^`]*`)|)"
+        R"((\b(?:readonly|required|property|signal|function|int|real|bool|string|return|const|true|false|)"
+        R"(async|await|export|import|let|type|interface|number|boolean|unknown|null|undefined)\b)|)"
         R"((\b\d+(?:\.\d+)?\b|--[\w-]+)|)"
         R"((\b\w+(?=\s*\()|\b[A-Z]\w*\b)|(\b\w+(?=:(?!:)))|.)"};
     static constexpr Tone colors[] = {Tone::text, Tone::muted, Tone::green, Tone::violet,

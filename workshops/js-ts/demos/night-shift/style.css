@@ -1,0 +1,134 @@
+:root {
+    color-scheme: dark;
+    --ink: #edf4ff;
+    --muted: #a5b7d0;
+    --edge: #2d4057;
+    --mint: #84e3d0;
+    --blue: #82a2f7;
+    --panel: #111d2e;
+}
+
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: radial-gradient(ellipse at 65% 0, #14243e, #09111d 75%);
+    min-height: 100vh;
+    color: var(--ink);
+    font: 16px/1.5 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+main { width: min(920px, 92%); margin: auto; padding: 4vh 0; }
+h1, h2, p, ol { margin: 0; }
+h1 { font-size: clamp(38px, 5vw, 56px); letter-spacing: -.05em; }
+h2 { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+strong { color: var(--ink); }
+
+header, .line, label, .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+header { padding: 0 4% 0 2%; }
+.label {
+    color: var(--mint);
+    font: 600 12px ui-monospace, monospace;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+svg { width: 53%; }
+.star { color: var(--muted); }
+.star text { text-anchor: middle; font-size: 13px; fill: currentColor; }
+.star circle + circle { fill: currentColor; }
+.star.next { color: var(--mint); }
+.star.next circle:first-child { stroke: currentColor; }
+
+section, form {
+    padding: 24px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+}
+.track {
+    position: relative;
+    height: 12px;
+    overflow: hidden;
+    margin: 16px 0 12px;
+    border-radius: 8px;
+    background: var(--edge);
+}
+.track div { position: absolute; height: 100%; }
+#planned, #remaining::before { background: var(--blue); }
+#elapsed, #captured::before { background: var(--mint); }
+.legend { justify-content: start; flex-wrap: wrap; }
+.legend, #status, #log, small, .duration { color: var(--muted); font-size: 14px; }
+#balance { margin-left: auto; color: var(--mint); }
+#balance.over { color: #ffb68e; }
+#captured::before, #remaining::before {
+    display: inline-block;
+    content: "";
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    border-radius: 50%;
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 16px;
+    margin-top: 16px;
+}
+form, .columns section { display: flex; flex-direction: column; }
+label { margin: 16px 0 6px; color: var(--muted); }
+output { color: var(--ink); }
+input { margin: 0; accent-color: var(--mint); cursor: pointer; }
+button, select {
+    border: 1px solid #3b5068;
+    border-radius: 8px;
+    background: #1b2c42;
+    padding: 8px 14px;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+button { font-weight: 550; }
+button:hover:enabled { filter: brightness(1.18); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.primary { background: var(--mint); color: #0a2530; border: 0; margin-top: 24px; }
+#reset, li button { border: 0; background: transparent; color: var(--muted); }
+#reset { font-size: 14px; padding: 4px; }
+ol { list-style: none; padding: 0; margin: 16px 0; }
+li {
+    display: grid;
+    grid-template-columns: 58px 1fr auto auto;
+    align-items: center;
+    border-bottom: 1px solid var(--edge);
+    gap: 12px;
+    padding: 10px 0;
+}
+li button { font-size: 20px; padding: 0 6px; }
+.dots { display: flex; gap: 3px; }
+.dots span { width: 9px; height: 14px; border-radius: 2px; background: var(--blue); }
+li:first-child .dots span { background: var(--mint); }
+#log { flex: 1; padding-bottom: 16px; }
+.controls { justify-content: start; }
+#auto { color: var(--mint); }
+
+@media (max-width: 780px) {
+    .columns { grid-template-columns: 1fr; }
+    section, form { padding: 18px; }
+    header { padding-bottom: 12px; }
+}
+@media (max-width: 600px) {
+    main { padding-top: 32px; }
+    header { display: block; padding-bottom: 0; }
+    svg { display: block; width: 100%; }
+    .legend, .controls { flex-wrap: wrap; gap: 8px; }
+    #balance, small { width: 100%; }
+    .duration, .legend { font-size: 13px; }
+    li { gap: 6px; }
+    .dots { gap: 2px; }
+    h2 { font-size: 17px; }
+}
