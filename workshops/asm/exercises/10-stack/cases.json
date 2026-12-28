@@ -1,0 +1,32 @@
+{
+  "inputs": ["frames", "seconds"],
+  "result": "elapsed",
+  "require_call": true,
+  "cases": [
+    {
+      "args": [3, 20],
+      "expect": 66,
+      "message": "Keep the frame count across the call."
+    },
+    {
+      "args": [0, 60],
+      "expect": 0,
+      "message": "An empty session takes zero seconds."
+    },
+    {
+      "args": [1, 0],
+      "expect": 2,
+      "message": "Include readout time even for a zero-second exposure."
+    },
+    {
+      "args": [5, 7],
+      "expect": 45,
+      "message": "Include the readout for every frame."
+    },
+    {
+      "args": [4294967297, 1],
+      "expect": 12884901891,
+      "message": "Preserve all 64 bits of the frame count."
+    }
+  ]
+}

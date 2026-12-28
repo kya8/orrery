@@ -1,0 +1,22 @@
+{
+  "inputs": ["station_id"],
+  "result": "reported_id",
+  "cases": [
+    {
+      "args": [7], "expect": 7,
+      "message": "Return the station ID in RAX."
+    },
+    {
+      "args": [42], "expect": 42,
+      "message": "Read each new ID from RDI."
+    },
+    {
+      "args": [0], "expect": 0,
+      "message": "Preserve the zero ID."
+    },
+    {
+      "args": [4294967303], "expect": 4294967303,
+      "message": "Copy all 64 bits of the ID."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "inputs": ["reading", "bias"],
+  "result": "degrees",
+  "signed": true,
+  "cases": [
+    {
+      "args": [26, 2],
+      "expect": 3,
+      "message": "Convert eighths to whole degrees."
+    },
+    {
+      "args": [4, 12],
+      "expect": -1,
+      "message": "Keep the sign of a negative reading."
+    },
+    {
+      "args": [24, 25],
+      "expect": -1,
+      "message": "Round a negative fraction down, away from zero."
+    },
+    {
+      "args": [-13, 4],
+      "expect": -3,
+      "message": "Subtract the bias before rounding."
+    },
+    {
+      "args": [21, -2],
+      "expect": 2,
+      "message": "Removing a negative bias raises the reading."
+    },
+    {
+      "args": [7, 7],
+      "expect": 0,
+      "message": "Equal readings and biases cancel."
+    },
+    {
+      "args": [-9, -10],
+      "expect": 0,
+      "message": "A positive fraction below one rounds to zero."
+    }
+  ]
+}

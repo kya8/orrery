@@ -1,0 +1,26 @@
+{
+  "inputs": ["samples", "index"],
+  "result": "brightness",
+  "cases": [
+    {
+      "args": [[52, 18], 0],
+      "expect": 4660,
+      "message": "Load both bytes of the sample."
+    },
+    {
+      "args": [[52, 18, 171, 205], 1],
+      "expect": 52651,
+      "message": "Scale the sample index by two."
+    },
+    {
+      "args": [[31, 0, 7, 0, 255, 255], 2],
+      "expect": 65535,
+      "message": "Zero-extend a bright sample to the full result."
+    },
+    {
+      "args": [[3, 4, 0, 0, 1, 2], 1],
+      "expect": 0,
+      "message": "Read exactly one word and leave the next sample alone."
+    }
+  ]
+}

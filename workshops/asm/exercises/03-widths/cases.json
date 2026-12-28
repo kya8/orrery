@@ -1,0 +1,26 @@
+{
+  "inputs": ["record", "camera"],
+  "result": "tagged_record",
+  "cases": [
+    {
+      "args": [4660, 86], "expect": 4694,
+      "message": "Replace the low byte with the camera tag."
+    },
+    {
+      "args": [4294971956, 86], "expect": 4694,
+      "message": "Clear the upper 32 bits of the result."
+    },
+    {
+      "args": [305419896, 511], "expect": 305420031,
+      "message": "Use only the low byte of the camera number."
+    },
+    {
+      "args": [4294967295, 0], "expect": 4294967040,
+      "message": "Preserve record bits 8 through 31."
+    },
+    {
+      "args": [0, 1], "expect": 1,
+      "message": "Write the tag even on an empty record."
+    }
+  ]
+}

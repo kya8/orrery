@@ -10,6 +10,9 @@ later exercise.
 - [JavaScript and TypeScript](workshops/js-ts/README.md) · 11 lessons
   using Node.js and npm or Bun. Drive an exposure meter, check incoming
   data and schedule an observing session.
+- [x86-64 assembly](workshops/asm/README.md) · 15 lessons including Arm
+  and RISC-V. Trace instructions, process camera pixels and schedule
+  exposures on three emulated CPUs.
 
 ## Start learning
 

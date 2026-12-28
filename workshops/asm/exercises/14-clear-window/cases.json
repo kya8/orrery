@@ -1,0 +1,46 @@
+{
+  "inputs": ["clouds", "count", "limit"],
+  "result": "index",
+  "cases": [
+    {
+      "args": [[10, 70, 12, 14], 4, 20],
+      "expect": 2,
+      "message": "Find two consecutive clear samples."
+    },
+    {
+      "args": [[99, 8, 12, 66], 4, 20],
+      "expect": 1,
+      "message": "Try pairs starting at odd indices too."
+    },
+    {
+      "args": [[7, 9, 8, 5], 4, 10],
+      "expect": 0,
+      "message": "Return the first matching index."
+    },
+    {
+      "args": [[7, 10, 5], 3, 10],
+      "expect": 3,
+      "message": "Both samples must be strictly below the limit."
+    },
+    {
+      "args": [[245, 6, 180, 175], 4, 200],
+      "expect": 1,
+      "message": "Compare unsigned cloud readings."
+    },
+    {
+      "args": [[220, 4, 6], 2, 50],
+      "expect": 2,
+      "message": "Respect the prefix length even if more samples follow."
+    },
+    {
+      "args": [[0], 1, 80],
+      "expect": 1,
+      "message": "One sample cannot make a pair."
+    },
+    {
+      "args": [[], 0, 200],
+      "expect": 0,
+      "message": "Check the length before the first load."
+    }
+  ]
+}

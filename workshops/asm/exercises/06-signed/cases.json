@@ -1,0 +1,31 @@
+{
+  "inputs": ["east", "west"],
+  "result": "coldest",
+  "signed": true,
+  "cases": [
+    {
+      "args": [15, 8], "expect": 8,
+      "message": "Return the lower of the two readings."
+    },
+    {
+      "args": [-7, 2], "expect": -7,
+      "message": "Treat a negative reading as colder than a positive one."
+    },
+    {
+      "args": [0, -1], "expect": -1,
+      "message": "Check the west probe below zero too."
+    },
+    {
+      "args": [-12, -24], "expect": -24,
+      "message": "Choose the colder of two negative readings."
+    },
+    {
+      "args": [-8, -8], "expect": -8,
+      "message": "Equal readings keep their value."
+    },
+    {
+      "args": [-9223372036854775808, 1], "expect": -9223372036854775808,
+      "message": "Use a signed comparison even at the 64-bit limit."
+    }
+  ]
+}

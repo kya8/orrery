@@ -1,0 +1,36 @@
+{
+  "inputs": ["pixels", "count"],
+  "result": "sum",
+  "cases": [
+    {
+      "args": [[1, 2], 2],
+      "expect": 3,
+      "message": "Add all the readings in the row."
+    },
+    {
+      "args": [[], 0],
+      "expect": 0,
+      "message": "Return zero for an empty row without loading a byte."
+    },
+    {
+      "args": [[255, 2, 255], 3],
+      "expect": 512,
+      "message": "Keep carries beyond the low byte."
+    },
+    {
+      "args": [[17, 3, 4, 99], 2],
+      "expect": 20,
+      "message": "Stop after count readings even if more bytes follow."
+    },
+    {
+      "args": [[200], 1],
+      "expect": 200,
+      "message": "Treat each pixel as an unsigned byte."
+    },
+    {
+      "args": [[0, 8, 0, 9], 4],
+      "expect": 17,
+      "message": "A dark pixel is a valid reading inside the row."
+    }
+  ]
+}

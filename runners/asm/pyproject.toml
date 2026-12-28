@@ -1,0 +1,9 @@
+[project]
+name = "orrery-asm"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "capstone==5.0.6",
+    "pyelftools==0.32",
+    "unicorn==2.1.4",
+]

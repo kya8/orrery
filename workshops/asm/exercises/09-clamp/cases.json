@@ -1,0 +1,42 @@
+{
+  "inputs": ["pixels", "count", "limit"],
+  "result": "changed",
+  "cases": [
+    {
+      "args": [[5, 60, 42], 3, 42],
+      "expect": 1,
+      "expect_bytes": [5, 42, 42],
+      "message": "Write the capped brightness back to the row."
+    },
+    {
+      "args": [[1, 128, 255], 3, 100],
+      "expect": 2,
+      "expect_bytes": [1, 100, 100],
+      "message": "Compare brightness as an unsigned byte."
+    },
+    {
+      "args": [[200, 210, 220, 230], 3, 200],
+      "expect": 2,
+      "expect_bytes": [200, 200, 200, 230],
+      "message": "Leave pixels beyond count unchanged."
+    },
+    {
+      "args": [[17, 0, 28], 3, 0],
+      "expect": 2,
+      "expect_bytes": [0, 0, 0],
+      "message": "Count only pixels strictly above the limit."
+    },
+    {
+      "args": [[0, 171, 255], 3, 255],
+      "expect": 0,
+      "expect_bytes": [0, 171, 255],
+      "message": "A limit of 255 should leave every pixel intact."
+    },
+    {
+      "args": [[], 0, 17],
+      "expect": 0,
+      "expect_bytes": [],
+      "message": "An empty row has no pixels to change."
+    }
+  ]
+}

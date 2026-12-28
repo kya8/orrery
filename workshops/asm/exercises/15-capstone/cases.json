@@ -1,0 +1,38 @@
+{
+  "inputs": ["plan", "records", "budget"],
+  "result": "used",
+  "cases": [
+    {
+      "args": [[3, 20, 2, 15], 2, 90], "expect": 90,
+      "message": "Accept a block that uses the last second."
+    },
+    {
+      "args": [[129, 60, 2, 15], 2, 100], "expect": 30,
+      "message": "Skip a disabled block and continue with the next."
+    },
+    {
+      "args": [[3, 20, 2, 25, 1, 10], 3, 100], "expect": 60,
+      "message": "Stop at the first active block that would overrun."
+    },
+    {
+      "args": [[1, 30, 2, 30], 2, 89], "expect": 30,
+      "message": "Charge each accepted block against the remaining time."
+    },
+    {
+      "args": [[1, 10], 1, 0], "expect": 0,
+      "message": "Reject a first block that exceeds the entire budget."
+    },
+    {
+      "args": [[127, 255, 255, 1, 1, 4], 3, 32389], "expect": 32389,
+      "message": "Multiply unsigned bytes at full width and skip flagged blocks."
+    },
+    {
+      "args": [[0, 60, 3, 5, 2, 8], 2, 4294967296], "expect": 15,
+      "message": "Use all 64 budget bits and stop at the record count."
+    },
+    {
+      "args": [[], 0, 100], "expect": 0,
+      "message": "Return zero before loading from an empty plan."
+    }
+  ]
+}

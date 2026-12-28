@@ -1,0 +1,10 @@
+{
+  "inputs": ["left", "right"],
+  "result": "blend",
+  "cases": [
+    {"args": [200, 101], "expect": 150, "message": "Round down an odd sum."},
+    {"args": [255, 255], "expect": 255, "message": "Keep the carry bit."},
+    {"args": [0, 0], "expect": 0, "message": "Preserve black."},
+    {"args": [0, 64], "expect": 32, "message": "Halve an even sum."}
+  ]
+}

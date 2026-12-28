@@ -1,0 +1,142 @@
+{
+  "title": "x86-64 Assembly, Arm & RISC-V",
+  "runners": [
+    {
+      "name": "unicorn",
+      "command": [
+        "uv", "run", "--offline", "--no-sync", "--cache-dir", "local/uv",
+        "--project", "runners/asm", "runners/asm/run.py"
+      ]
+    }
+  ],
+  "requires": [
+    "LLVM (llvm-mc)",
+    "uv and Python 3.10+",
+    "uv sync --locked --project runners/asm"
+  ],
+  "demos": [
+    {
+      "name": "blend",
+      "title": "One blend, three CPUs",
+      "key": "b"
+    },
+    {
+      "name": "peak",
+      "title": "Brightest pixel",
+      "key": "m"
+    }
+  ],
+  "lessons": [
+    {
+      "name": "01-registers",
+      "chapter": "I    x86-64 basics",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Return the station ID in RAX.",
+      "wrong_failure": "Read each new ID from RDI."
+    },
+    {
+      "name": "02-exposure",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Multiply frames by seconds.",
+      "wrong_failure": "Add setup time only once."
+    },
+    {
+      "name": "03-widths",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Replace the low byte with the camera tag.",
+      "wrong_failure": "Clear the upper 32 bits of the result."
+    },
+    {
+      "name": "04-fields",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Shift the channel down by eight bits.",
+      "wrong_failure": "Mask off the flags above the channel."
+    },
+    {
+      "name": "05-budget",
+      "chapter": "II   Flags and memory",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Accept a duration below the budget.",
+      "wrong_failure": "Accept an exact fit too."
+    },
+    {
+      "name": "06-signed",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Return the lower of the two readings.",
+      "wrong_failure": "Treat a negative reading as colder than a positive one."
+    },
+    {
+      "name": "07-samples",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Load both bytes of the sample.",
+      "wrong_failure": "Scale the sample index by two."
+    },
+    {
+      "name": "08-sum",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Add all the readings in the row.",
+      "wrong_failure": "Keep carries beyond the low byte."
+    },
+    {
+      "name": "09-clamp",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Write the capped brightness back to the row.",
+      "wrong_failure": "Compare brightness as an unsigned byte."
+    },
+    {
+      "name": "10-stack",
+      "chapter": "III  Calls and the stack",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Keep the frame count across the call.",
+      "wrong_failure": "Restore rbx before returning."
+    },
+    {
+      "name": "11-guide",
+      "chapter": "IV   Arm AArch64",
+      "files": ["aarch64.s"],
+      "console": true,
+      "failure": "Convert each guide tick to four steps.",
+      "wrong_failure": "Keep the full signed position in x0."
+    },
+    {
+      "name": "12-hot-pixels",
+      "files": ["aarch64.s"],
+      "console": true,
+      "failure": "Skip pixels below the hot threshold.",
+      "wrong_failure": "Include a pixel exactly at the threshold."
+    },
+    {
+      "name": "13-thermometer",
+      "chapter": "V    RISC-V RV64I",
+      "files": ["riscv64.s"],
+      "console": true,
+      "failure": "Convert eighths to whole degrees.",
+      "wrong_failure": "Keep the sign of a negative reading."
+    },
+    {
+      "name": "14-clear-window",
+      "files": ["riscv64.s"],
+      "console": true,
+      "failure": "Find two consecutive clear samples.",
+      "wrong_failure": "Try pairs starting at odd indices too."
+    },
+    {
+      "name": "15-capstone",
+      "chapter": "VI   x86-64 capstone",
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Skip a disabled block and continue with the next.",
+      "wrong_failure": "Stop at the first active block that would overrun."
+    }
+  ]
+}

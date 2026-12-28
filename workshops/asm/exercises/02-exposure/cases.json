@@ -1,0 +1,26 @@
+{
+  "inputs": ["frames", "seconds", "setup"],
+  "result": "duration",
+  "cases": [
+    {
+      "args": [3, 20, 0], "expect": 60,
+      "message": "Multiply frames by seconds."
+    },
+    {
+      "args": [3, 20, 5], "expect": 65,
+      "message": "Add setup time only once."
+    },
+    {
+      "args": [0, 30, 7], "expect": 7,
+      "message": "Charge setup even when no frames are taken."
+    },
+    {
+      "args": [2, 4294967296, 3], "expect": 8589934595,
+      "message": "Keep the full 64-bit product."
+    },
+    {
+      "args": [4294967296, 4294967296, 9], "expect": 9,
+      "message": "Wrap the total at 64 bits."
+    }
+  ]
+}

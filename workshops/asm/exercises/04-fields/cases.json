@@ -1,0 +1,26 @@
+{
+  "inputs": ["telemetry"],
+  "result": "channel",
+  "cases": [
+    {
+      "args": [855], "expect": 3,
+      "message": "Shift the channel down by eight bits."
+    },
+    {
+      "args": [41815], "expect": 3,
+      "message": "Mask off the flags above the channel."
+    },
+    {
+      "args": [3840], "expect": 15,
+      "message": "Keep all four channel bits."
+    },
+    {
+      "args": [61695], "expect": 0,
+      "message": "An empty channel stays zero between set bits."
+    },
+    {
+      "args": [256], "expect": 1,
+      "message": "Bit eight is the channel's lowest bit."
+    }
+  ]
+}

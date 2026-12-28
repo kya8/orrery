@@ -1,0 +1,41 @@
+{
+  "inputs": ["pixels", "count", "threshold"],
+  "result": "hot",
+  "cases": [
+    {
+      "args": [[12, 240, 51, 221], 4, 200],
+      "expect": 2,
+      "message": "Skip pixels below the hot threshold."
+    },
+    {
+      "args": [[188, 189, 190], 3, 189],
+      "expect": 2,
+      "message": "Include a pixel exactly at the threshold."
+    },
+    {
+      "args": [[13, 200, 252], 2, 172],
+      "expect": 1,
+      "message": "Stop after count bytes, even if another pixel follows."
+    },
+    {
+      "args": [[255, 128, 127, 0], 4, 128],
+      "expect": 2,
+      "message": "Read pixel values as unsigned bytes."
+    },
+    {
+      "args": [[0, 1, 255], 3, 0],
+      "expect": 3,
+      "message": "A zero threshold accepts every pixel."
+    },
+    {
+      "args": [[254], 1, 255],
+      "expect": 0,
+      "message": "The count starts at zero."
+    },
+    {
+      "args": [[], 0, 32],
+      "expect": 0,
+      "message": "Return zero without reading an empty row."
+    }
+  ]
+}

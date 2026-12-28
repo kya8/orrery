@@ -1,0 +1,30 @@
+{
+  "inputs": ["duration", "budget"],
+  "result": "fits",
+  "cases": [
+    {
+      "args": [120, 240], "expect": 1,
+      "message": "Accept a duration below the budget."
+    },
+    {
+      "args": [240, 240], "expect": 1,
+      "message": "Accept an exact fit too."
+    },
+    {
+      "args": [241, 240], "expect": 0,
+      "message": "Reject even a one-tick overrun."
+    },
+    {
+      "args": [0, 0], "expect": 1,
+      "message": "A zero duration fits a zero budget."
+    },
+    {
+      "args": [9223372036854775808, 240], "expect": 0,
+      "message": "A set high bit means a large unsigned duration."
+    },
+    {
+      "args": [240, 9223372036854775808], "expect": 1,
+      "message": "Compare the entire unsigned budget."
+    }
+  ]
+}
