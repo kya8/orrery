@@ -16,9 +16,12 @@ void append(Line &line, const QString &text, Tone tone = Tone::text, bool bold =
 }
 
 // Keep a command or a short expression together, including adjacent punctuation.
-void paragraph(std::vector<Line> &out, const QString &text, int width,
+void paragraph(std::vector<Line> &out, QString text, int width,
                const QString &marker = {}, bool heading = false)
 {
+    // Keep link labels readable in the terminal. Plain output retains the URLs.
+    static const QRegularExpression link{R"(\[([^\]]+)\]\([^)]+\))"};
+    text.replace(link, "\\1");
     static const QRegularExpression words{R"((?:`[^`]+`|\*\*[^*]+\*\*|\S)+)"};
     const int marker_width = cell_width(marker);
     const int indent = marker_width < width ? marker_width : 0;
@@ -36,10 +39,10 @@ void paragraph(std::vector<Line> &out, const QString &text, int width,
     for (const auto &match : words.globalMatch(text)) {
         auto word = match.captured();
         const bool code = word.contains('`');
-        const bool bold = heading || (!code && word.contains("**"));
+        const bool bold = heading || word.contains("**");
         if (code)
             word.remove('`');
-        else if (bold)
+        if (bold)
             word.remove("**");
 
         const auto tone = code ? Tone::cyan : bold ? Tone::bright : Tone::text;
@@ -123,10 +126,10 @@ std::vector<Line> markdown(const QString &source, int width)
             }
         } else if (text.startsWith('#')) {
             flush();
-            if (text.startsWith("## ") && !text.endsWith("· Hints")) {
+            if (text.startsWith("##") && !text.endsWith("· Hints")) {
                 if (!out.empty())
                     out.emplace_back();
-                paragraph(out, text.mid(3), width, "▎ ", true);
+                paragraph(out, text.section(' ', 1), width, "▎ ", true);
             }
             gap = false;
         } else {

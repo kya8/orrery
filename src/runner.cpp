@@ -123,6 +123,8 @@ void check_references(const Course &course, const Lesson &item)
         const auto action = match.captured(1), target = match.captured(2);
         if (action == "demo" && std::ranges::find(course.demos, target, &Demo::name) != course.demos.end())
             continue;
+        if (action == "docs" && std::ranges::find(course.docs, target, &Guide::name) != course.docs.end())
+            continue;
         if (target == "all" && batch.contains(action))
             continue;
         static const QRegularExpression number{"^[0-9]{1,2}$"};

@@ -41,5 +41,5 @@ after the fix.
 
 In this lesson, change a label and rerun `./orrery qml run 03` to rebuild the
 embedded QML. Starting with 04, the preview reads QML directly from disk
-for fast iteration. See `workshops/qml/docs/tooling.md` for the formatter,
+for fast iteration. Run `./orrery qml docs tooling` for the formatter,
 language server, import tracing and CMake targets.

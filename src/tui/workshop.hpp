@@ -6,5 +6,10 @@
 
 struct Course;
 
-int pick_workshop(const std::vector<Course> &courses);
-int run_workshop(Course course, const QString &mode, const QString &number);
+struct WorkshopChoice {
+    int index;
+    bool docs;
+};
+
+WorkshopChoice pick_workshop(const std::vector<Course> &courses);
+int run_workshop(Course course, const QString &mode, int index);

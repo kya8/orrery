@@ -94,6 +94,16 @@ private:
 QString header(Screen &ui, int width)
 {
     Row row(width, Paper::bar);
+    if (ui.docs) {
+        row.add("  ◆  Docs", Tone::cyan, true);
+        ui.controls.push_back({{0, 0, row.column(), 1}, "\033"});
+        const auto position = QString("  %1 / %2  ").arg(ui.docs->cursor + 1).arg(ui.course.docs.size());
+        row.add("  /  ", Tone::muted);
+        row.add(fit(ui.course.title, row.remaining() - cell_width(position)), Tone::bright, true);
+        row.pad(width - cell_width(position));
+        row.add(position, Tone::cyan);
+        return row.finish();
+    }
     const int count = int(ui.course.lessons.size());
     const int done = int(std::ranges::count(ui.course.lessons, true, &Lesson::passed));
     const QString label = QString("  %1 / %2  ").arg(done).arg(count);
@@ -124,6 +134,31 @@ QString header(Screen &ui, int width)
     }
     row.add(label, Tone::bright, true);
     return row.finish();
+}
+
+QStringList doc_rows(Screen &ui, int width, int height)
+{
+    const auto &guides = ui.course.docs;
+    const int cursor = ui.docs->cursor;
+    const int visible = std::min(int(guides.size()), height / 2);
+    const int first = std::clamp(cursor - visible / 2, 0, int(guides.size()) - visible);
+    ui.page_size = visible;
+    QStringList rows;
+    for (int i = first; i < first + visible; ++i) {
+        const bool selected = i == cursor;
+        const auto paper = selected ? Paper::selected : Paper::rail;
+        ui.controls.push_back({{0, int(rows.size()) + 1, width, 2}, "\r", i});
+        Row title(width, paper), command(width, paper);
+        title.add(selected ? "▌ ›  " : "     ", Tone::cyan, true);
+        title.add(guides[i].title, Tone::bright, selected);
+        command.add(selected ? "▌    " : "     ", Tone::cyan);
+        command.add(QString("%1 %2 docs %3").arg(launcher, ui.course.name, guides[i].name),
+                    selected ? Tone::cyan : Tone::muted);
+        rows << title.finish() << command.finish();
+    }
+    while (rows.size() < height)
+        rows << Row(width).finish();
+    return rows;
 }
 
 QStringList course_rows(Screen &ui, int width, int height)
@@ -248,6 +283,8 @@ std::vector<Line> content(const Screen &ui, int width)
     case Page::diff: return log_lines(ui.diff, width, true);
     case Page::help: {
         QString actions;
+        if (!ui.course.docs.empty())
+            actions += "- **i** opens Docs. Pick a guide with Enter. **Esc** goes back.\n";
         for (const auto &demo : ui.course.demos)
             actions += QString("- **%1** opens %2.\n").arg(QString::fromLatin1(demo.key), demo.title);
         if (item.lint)
@@ -285,27 +322,46 @@ QString shortcuts(Screen &ui, int width, int y)
     if (ui.confirm_reset) {
         key("y", "Reset", "y");
         key("Esc", "Cancel", "\033");
+    } else if (ui.docs) {
+        key("↑", "", "k");
+        key("↓", ui.docs->reading ? "Scroll" : "Move", "j");
+        if (ui.docs->reading && ui.course.docs.size() > 1) {
+            key("←", "", "\033[D");
+            key("→", "Guide", "\033[C");
+        } else if (!ui.docs->reading) {
+            key("Enter", "Read", "\r");
+        }
+        key("Esc", "Back", "\033");
+        if (width >= 60)
+            key("i", "Close docs", "i");
     } else if (ui.browsing()) {
         key("↑", "", "k");
         key("↓", "Move", "j");
         key("Enter", "Open", "\r");
+        if (!ui.course.docs.empty())
+            key("i", "Docs", "i");
         key("Esc", "Back", "\033");
     } else {
-        key("↑", "", "k");
-        key("↓", "Scroll", "j");
-        if (width >= 84) {
+        const int room = width - (ui.course.docs.empty() ? 0 : 8);
+        if (room >= 49) {
+            key("↑", "", "k");
+            key("↓", "Scroll", "j");
+        }
+        if (room >= 84) {
             key("←", "", "\033[D");
             key("→", "Lesson", "\033[C");
         }
         key("l", "Lessons", "l");
-        if (width >= 74)
+        if (!ui.course.docs.empty())
+            key("i", "Docs", "i");
+        if (room >= 74)
             key("h", "Hints", "h");
-        if (width >= 64)
+        if (room >= 64)
             key("e", "Edit", "e");
-        if (width >= 57)
+        if (room >= 57)
             key("r", "Run", "r");
         key("↵", "Check", "\r");
-        if (width >= 94)
+        if (room >= 94)
             key("Tab", "Page", "\t");
         key("?", "Keys", "?");
     }
@@ -371,7 +427,12 @@ QStringList Picker::render(QSize size)
         Row detail(width, paper);
         detail.add(selected ? "▌    " : "     ", Tone::cyan);
         detail.add(QString::number(course.lessons.size()) + (course.lessons.size() == 1 ? " lesson" : " lessons"));
-        detail.add("   ·   ", Tone::muted);
+        const QString separator = width < 56 ? " · " : "   ·   ";
+        if (!course.docs.empty()) {
+            detail.add(separator, Tone::muted);
+            detail.add(QString::number(course.docs.size()) + (course.docs.size() == 1 ? " guide" : " guides"));
+        }
+        detail.add(separator, Tone::muted);
         detail.add(course.runner_names().join(" → "), Tone::violet);
         append(detail);
         if (stride == 3)
@@ -381,10 +442,16 @@ QStringList Picker::render(QSize size)
     if (stride == 2)
         rows << blank;
     Row keys(width, Paper::bar);
-    keys.add("  ↑↓ j/k", Tone::cyan, true);
-    keys.add(" Move    ");
+    const bool compact = width < 56;
+    keys.add(compact ? " ↑↓" : "  ↑↓ j/k", Tone::cyan, true);
+    keys.add(compact ? " Move  " : " Move    ");
     keys.add("Enter", Tone::cyan, true);
-    keys.add(" Open    ");
+    keys.add(compact ? " Open  " : " Open    ");
+    if (!courses[cursor].docs.empty()) {
+        controls.push_back({{left + keys.column(), int(rows.size()), 6, 1}, "i", cursor});
+        keys.add("i", Tone::cyan, true);
+        keys.add(compact ? " Docs  " : " Docs    ");
+    }
     keys.add("q/Esc", Tone::cyan, true);
     keys.add(" Quit");
     append(keys);
@@ -405,9 +472,11 @@ QStringList Screen::render(QSize size)
     }
 
     const int height = h - 3;
-    const int side = w >= 100 ? std::clamp(w / 3, 32, 46) : 0;
+    const int side = !docs && w >= 100 ? std::clamp(w / 3, 32, 46) : 0;
     QStringList rows{header(*this, w)};
-    if (browsing()) {
+    if (docs && !docs->reading) {
+        rows += doc_rows(*this, w, height);
+    } else if (!docs && browsing()) {
         rows += course_rows(*this, w, height);
     } else {
         const auto sidebar = side ? course_rows(*this, side, height) : QStringList{};
@@ -415,14 +484,15 @@ QStringList Screen::render(QSize size)
         const int margin = std::max(pane >= 65 ? 3 : 1, (pane - 98) / 2);
         const int width = pane - 2 * margin - 2;
         const bool roomy = h >= 20;
-        const int top = roomy ? 5 : 3;
+        const int top = docs ? 2 : roomy ? 5 : 3;
         const auto &item = active();
-        const auto lines = content(*this, width);
+        const auto lines = docs ? markdown(course.docs[docs->cursor].reading, width) : content(*this, width);
+        auto &offset = docs ? docs->scroll : scroll;
         const int total = int(lines.size());
         page_size = height - top;
-        scroll = std::clamp(scroll, 0, std::max(0, total - page_size));
+        offset = std::clamp(offset, 0, std::max(0, total - page_size));
         const int thumb = total > page_size ? std::max(1, page_size * page_size / total) : 0;
-        const int first = thumb ? (page_size - thumb) * scroll / (total - page_size) : 0;
+        const int first = thumb ? (page_size - thumb) * offset / (total - page_size) : 0;
         if (thumb) {
             controls.push_back({{w - 1, top + 1, 1, first}, "\033[5~"});
             controls.push_back({{w - 1, top + 1 + first + thumb, 1, page_size - first - thumb}, "\033[6~"});
@@ -431,10 +501,13 @@ QStringList Screen::render(QSize size)
         for (int y = 0; y < height; ++y) {
             Row row(pane);
             row.pad(margin);
-            if (y == int(roomy)) {
+            if (docs && y < top) {
+                if (y == 0)
+                    row.add(course.docs[docs->cursor].title, Tone::bright, true);
+            } else if (!docs && y == int(roomy)) {
                 row.add(item.id() + "   ", Tone::cyan, true);
                 row.add(item.title, Tone::bright, true);
-            } else if (y == int(roomy) + 1) {
+            } else if (!docs && y == int(roomy) + 1) {
                 const int start = row.column();
                 row.add("Edit ", Tone::muted, true);
                 if (cell_width(item.folder() + "/" + item.files.join("  ")) <= row.remaining())
@@ -447,7 +520,7 @@ QStringList Screen::render(QSize size)
                     row.add(item.files[i], Tone::yellow);
                     controls.push_back({{side + file_start, y + 1, row.column() - file_start, 1}, "e", i});
                 }
-            } else if (y == int(roomy) + 2) {
+            } else if (!docs && y == int(roomy) + 2) {
                 constexpr std::array labels{"Lesson", "Task", "Hints", "Output", "Diff"};
                 if (page == Page::help) {
                     const int start = row.column();
@@ -473,7 +546,7 @@ QStringList Screen::render(QSize size)
                     row.add(position, Tone::faint);
                 }
             } else if (y >= top) {
-                const int i = y - top + scroll;
+                const int i = y - top + offset;
                 if (i < total) {
                     const auto &line = lines[i];
                     if (line.code) {
@@ -498,6 +571,11 @@ QStringList Screen::render(QSize size)
     if (confirm_reset) {
         controls.clear(); // Only the confirmation footer is interactive.
         message.add("  Reset " + active().name + " and discard your edits? [y/N]", Tone::yellow, true);
+    } else if (docs) {
+        const auto &doc = course.docs[docs->cursor];
+        message.add("  " + course.root() + "/docs/" + doc.name + ".md", Tone::muted);
+        if (docs->reading && message.remaining() >= 20)
+            message.add(QString("    Line %1").arg(docs->scroll + 1), Tone::cyan);
     } else if (browsing()) {
         message.add("  " + course.lessons[cursor].id() + "   ", Tone::cyan, true);
         message.add(course.lessons[cursor].title, Tone::bright, true);

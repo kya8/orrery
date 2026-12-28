@@ -26,11 +26,13 @@ Usage: orrery [options] [workshop] [command] [argument]
   orrery                  Pick a workshop, or resume ORRERY_WORKSHOP
   orrery workshops        List workshops and runners
   orrery js-ts            Resume JavaScript and TypeScript
+  orrery asm docs         Browse the assembly guides
   orrery qml 04           Open a lesson directly
   orrery js-ts -r bun     Choose a runner explicitly
 
 Commands
-  lessons                 List lessons, demos and progress
+  lessons                 List lessons, guides, demos and progress
+  docs [name]             Browse guides or read one by name
   show [id]               Read a lesson and see which files to edit
   hint [id]               Read the hints
   edit [id]               Open your files in VISUAL or EDITOR
@@ -87,6 +89,12 @@ bool check(const Course &course, Runner &runner, const Lesson &item)
     return false;
 }
 
+void list_docs(const Course &course)
+{
+    for (const auto &doc : course.docs)
+        print("  " + course.launcher() + " docs " + doc.name + "  ·  " + doc.title + "\n");
+}
+
 void list_lessons(const Course &course)
 {
     print(course.title + "\n");
@@ -100,6 +108,7 @@ void list_lessons(const Course &course)
     }
     print(QString("\n  %1 / %2 passed   ·   %3 watch to continue\n\n")
               .arg(count).arg(course.lessons.size()).arg(course.launcher()));
+    list_docs(course);
     for (const auto &demo : course.demos)
         print("  " + course.launcher() + " demo " + demo.name + "  ·  " + demo.title + "\n");
 }
@@ -108,6 +117,8 @@ void show(const Course &course, const Lesson &item)
 {
     print(item.reading + "\nEdit in " + item.folder() + "/\n  " + item.files.join("\n  ")
           + QString("\n\n%1 run %2   ·   %1 hint %2   ·   %1 check %2\n").arg(course.launcher(), item.id()));
+    if (!course.docs.empty())
+        print(course.launcher() + " docs  ·  Companion guides\n");
 }
 
 bool wait_for_edit(const Lesson &item, const Sources &before, const Course &course)
@@ -185,16 +196,18 @@ int list_workshops()
         name_width = std::max(name_width, course.name.size());
         title_width = std::max(title_width, course.title.size());
     }
-    const auto row = [&](const QString &slug, const QString &title, const QString &count, const QString &runners) {
+    const auto row = [&](const QString &slug, const QString &title, const QString &count,
+                         const QString &docs, const QString &runners) {
         print("  " + slug.leftJustified(name_width) + "   " + title.leftJustified(title_width)
-              + "   " + count.rightJustified(7) + "   " + runners + "\n");
+              + "   " + count.rightJustified(7) + "   " + docs.rightJustified(4) + "   " + runners + "\n");
     };
 
     print("Orrery\n\n");
-    row("WORKSHOP", "TITLE", "LESSONS", "RUNNERS");
+    row("WORKSHOP", "TITLE", "LESSONS", "DOCS", "RUNNERS");
     for (const auto &course : courses)
-        row(course.name, course.title, QString::number(course.lessons.size()), course.runner_names().join(", "));
-    print(QString("\nRun '%1 <workshop>' to begin.\n").arg(launcher));
+        row(course.name, course.title, QString::number(course.lessons.size()),
+            QString::number(course.docs.size()), course.runner_names().join(", "));
+    print(QString("\nRun '%1 <workshop>' to begin or '%1 <workshop> docs' to read.\n").arg(launcher));
     return failed ? 1 : 0;
 }
 
@@ -253,11 +266,29 @@ int execute(Course course, const QString &requested, const QString &command,
                      + ". Choose " + course.runner_names().join(" or ") + ".");
 
     // Keep reading and file management available even before runtime setup.
+    if (command == "docs") {
+        if (course.docs.empty())
+            return usage("No guides available for " + course.name + ".");
+        const auto doc = std::ranges::find(course.docs, number, &Guide::name);
+        if (!number.isEmpty() && doc == course.docs.end())
+            return usage("Unknown guide '" + number + "'. Try " + course.launcher() + " docs.");
+        const int index = number.isEmpty() ? -1 : int(doc - course.docs.begin());
+        if (interactive)
+            return run_workshop(std::move(course), command, index);
+        if (index < 0) {
+            print(course.title + "  ·  Docs\n\n");
+            list_docs(course);
+        } else {
+            print(doc->reading);
+        }
+        return 0;
+    }
+    const int index = number.isEmpty() ? -1 : number.toInt() - 1;
     const QStringList reading{"show", "lessons", "hint"};
     if (reading.contains(command)) {
         course.use_runner(requested);
         if (interactive)
-            return run_workshop(std::move(course), command, number);
+            return run_workshop(std::move(course), command, index);
         if (command == "lessons") {
             list_lessons(course);
             return 0;
@@ -271,7 +302,7 @@ int execute(Course course, const QString &requested, const QString &command,
     auto it = lessons.end();
     if (command != "demo" && !all) {
         it = number.isEmpty() ? std::ranges::find(lessons, false, &Lesson::passed)
-                              : lessons.begin() + (number.toInt() - 1);
+                              : lessons.begin() + index;
         if (it == lessons.end() && !(interactive && command == "watch")) {
             print("All lessons passed. Revisit a lesson by number.\n");
             return 0;
@@ -303,7 +334,7 @@ int execute(Course course, const QString &requested, const QString &command,
 
     Runner runner(course, requested);
     if (interactive && (command == "watch" || command == "tui"))
-        return run_workshop(std::move(course), command, number);
+        return run_workshop(std::move(course), command, index);
     if (command == "demo") {
         for (const auto &demo : course.demos)
             if (number.isEmpty() || demo.name == number)
@@ -349,7 +380,7 @@ int dispatch(const QStringList &arguments)
         return args.size() == 1 ? list_workshops() : usage("Usage: orrery workshops");
 
     const bool interactive = !parser.isSet("plain") && Terminal::interactive();
-    const QStringList commands{"lessons", "show", "hint", "edit", "watch", "check", "run", "lint",
+    const QStringList commands{"lessons", "docs", "show", "hint", "edit", "watch", "check", "run", "lint",
                                "solution", "diff", "reset", "demo", "verify", "validate"};
     static const QRegularExpression digits{"^[0-9]+$"};
     QString name = qEnvironmentVariable("ORRERY_WORKSHOP");
@@ -370,10 +401,12 @@ int dispatch(const QStringList &arguments)
         auto courses = discover(failed);
         if (courses.empty())
             return usage("No workshops found in workshops/.");
-        const int picked = pick_workshop(courses);
-        if (picked < 0)
+        const auto picked = pick_workshop(courses);
+        if (picked.index < 0)
             return 0;
-        course = std::move(courses[picked]);
+        course = std::move(courses[picked.index]);
+        if (picked.docs)
+            args << "docs";
     } else {
         course = load_course(name);
     }
@@ -395,7 +428,7 @@ int dispatch(const QStringList &arguments)
     const auto number = args.value(0);
     const bool verify = command == "verify" || command == "validate";
     const bool batch = number == "all" && (command == "check" || command == "reset" || verify);
-    if (!args.empty() && !batch && command != "demo"
+    if (!args.empty() && !batch && command != "demo" && command != "docs"
         && (!digits.match(number).hasMatch() || number.size() > 2 || number.toInt() < 1
             || number.toInt() > int(lessons.size())))
         return usage("Choose a lesson from 01 to " + lessons.back().id() + ".");

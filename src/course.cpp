@@ -181,9 +181,23 @@ Course load_course(const QString &name)
     require(!result.runners.empty(), path + " needs a nonempty runners array.");
     if (config.contains("requires"))
         result.requirements = strings(config, "requires", path);
+
+    const QDir docs(result.root() + "/docs");
+    for (const auto &file : docs.entryList({"*.md"}, QDir::Files | QDir::NoSymLinks, QDir::Name)) {
+        const auto id = file.chopped(3);
+        if (!slug(id))
+            continue;
+        const auto reading = markdown(docs.filePath(file));
+        const auto title = reading.section('\n', 0, 0).mid(2).trimmed();
+        require(reading.startsWith("# ") && !title.isEmpty(), docs.filePath(file) + " needs a # Title.");
+        result.docs.push_back({id, title, reading});
+    }
+
     require(!config.contains("demos") || config.value("demos").isArray(), path + " needs a demos array.");
     QSet<QString> names;
     QByteArray reserved = "qjkglnersvxhodt";
+    if (!result.docs.empty())
+        reserved += 'i';
     for (const auto &entry : config.value("demos").toArray()) {
         const auto data = entry.toObject();
         Demo demo{field(data, "name", path), field(data, "title", path), field(data, "key", path).toUtf8()};

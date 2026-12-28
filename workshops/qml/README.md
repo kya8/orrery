@@ -8,7 +8,8 @@ interface to your own C++ objects. No prior Qt experience is required.
 Follow the [Orrery setup guide](../../README.md#start-learning). Your
 desktop Qt kit also needs Qt Quick, Quick Controls, Quick Test and the
 QML tools. For kit selection and IDE setup, see
-[Builds and tools](docs/tooling.md).
+[Builds and tools](docs/tooling.md). Press **i** in the workshop or run
+`./orrery qml docs` to browse the guides.
 
 If you have QML work from the earlier layout, move the `exercises/` and
 `progress/` folders from `local/` into `local/workshops/qml/` before

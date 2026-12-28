@@ -99,22 +99,10 @@ private:
 
 class Workshop {
 public:
-    Workshop(Course course, const QString &mode, const QString &number)
-        : ui_{std::move(course)}, advance_(mode == "watch" && number.isEmpty()),
-          once_(mode == "watch" && !number.isEmpty())
+    Workshop(Course course, const QString &mode, int index)
+        : ui_{std::move(course)}, advance_(mode == "watch" && index < 0),
+          once_(mode == "watch" && index >= 0), docs_only_(mode == "docs")
     {
-        const int next = unfinished();
-        int selected = next == count() ? 0 : next;
-        if (!number.isEmpty()) {
-            bool ok = false;
-            const int requested = number.toInt(&ok);
-            if (!ok || requested < 1 || requested > count()) {
-                const auto last = ui_.course.lessons.back().id();
-                throw std::runtime_error(("Choose a lesson from 01 to " + last + ".").toStdString());
-            }
-            selected = requested - 1;
-        }
-
         for (auto *process : {&job_, &preview_}) {
             QObject::connect(process, &QProcess::errorOccurred, [this, process](QProcess::ProcessError error) {
                 if (error != QProcess::FailedToStart)
@@ -142,7 +130,7 @@ public:
             const bool console = shortcut == "r" || shortcut == "s" ? ui_.active().console : !ui_.output.isEmpty();
             if (ui_.output.isEmpty())
                 ui_.output = "Preview closed.";
-            if (console || code || status != QProcess::NormalExit)
+            if (!ui_.docs && (console || code || status != QProcess::NormalExit))
                 page(Page::output);
             if (code || status != QProcess::NormalExit)
                 message("Run failed", diagnosis(ui_.output), Tone::red);
@@ -170,9 +158,16 @@ public:
         QObject::connect(&clock_, &QTimer::timeout, [this] { tick(); });
         clock_.start(100);
 
+        if (docs_only_) {
+            ui_.docs.emplace(std::max(index, 0), index >= 0);
+            draw();
+            return;
+        }
+        const int next = unfinished();
+        const int selected = index >= 0 ? index : next == count() ? 0 : next;
         ui_.watching = mode == "tui" || mode == "watch";
         open(selected);
-        if (mode == "lessons" || (number.isEmpty() && next == count()))
+        if (mode == "lessons" || (index < 0 && next == count()))
             ui_.cursor = selected;
         if (mode == "hint")
             page(Page::hints);
@@ -188,7 +183,7 @@ private:
     QString action_;
     QByteArray preview_log_;
     std::array<int, 6> positions_{};
-    bool advance_, once_;
+    bool advance_, once_, docs_only_;
     QSize viewport_;
     Sources sources_;
     int ticks_ = 0;
@@ -285,7 +280,7 @@ private:
         }
         if (viewport_ != terminal_.size())
             draw();
-        if (++ticks_ % 3)
+        if (docs_only_ || ++ticks_ % 3)
             return;
         Sources files;
         try {
@@ -342,14 +337,16 @@ private:
             ui_.scroll = 0;
         refresh_progress();
         if (action_ == "lint") {
-            page(Page::output);
+            if (!ui_.docs)
+                page(Page::output);
             message(success ? "Lint passed" : "Lint diagnostics", success ? "See Output for details." : diagnosis(ui_.output),
                     success ? Tone::green : Tone::yellow);
         } else if (!success) {
             message("Needs work", diagnosis(ui_.output), Tone::yellow);
         } else if (ui_.active().passed && !debounce_.isActive()) {
             const bool complete = unfinished() == count();
-            const bool move = !ui_.browsing() && !ui_.confirm_reset && (once_ || (advance_ && !complete));
+            const bool move = !ui_.docs && !ui_.browsing() && !ui_.confirm_reset
+                              && (once_ || (advance_ && !complete));
             message(complete ? "Course complete" : "Passed",
                     move ? (once_ ? "Closing check…" : "Next lesson in 2s. Press any key to stay.")
                          : (complete ? "All lessons passed. Press l to review." : "Press n for the next unfinished lesson."),
@@ -436,6 +433,36 @@ private:
         if (key == "\033[6~" || key == "\x06" || key == " ") delta = ui_.page_size;
         if (key == "\033[H" || key == "\033[1~" || key == "g") delta = -1000000;
         if (key == "\033[F" || key == "\033[4~" || key == "G") delta = 1000000;
+        if (ui_.docs) {
+            auto &view = *ui_.docs;
+            const int last = int(ui_.course.docs.size()) - 1;
+            if (back && view.reading) {
+                view.reading = false;
+            } else if (key == "i" || back) {
+                if (docs_only_)
+                    QCoreApplication::quit();
+                else
+                    ui_.docs.reset();
+            } else if (view.reading) {
+                view.scroll += delta;
+                if (key == "\033[D" || key == "\033[C") {
+                    view.cursor = (view.cursor + (key == "\033[D" ? last : 1)) % (last + 1);
+                    view.scroll = 0;
+                }
+            } else if (enter) {
+                if (index >= 0)
+                    view.cursor = index;
+                view.reading = true;
+                view.scroll = 0;
+            } else {
+                view.cursor = std::clamp(view.cursor + delta, 0, last);
+            }
+            return;
+        }
+        if (key == "i" && !ui_.course.docs.empty()) {
+            ui_.docs.emplace();
+            return;
+        }
         if (enter && (ui_.browsing() || index >= 0)) {
             if (!ui_.browsing() && index == ui_.current) {
                 page(Page::lesson);
@@ -495,7 +522,12 @@ private:
                     return control;
         } else if (!ui_.confirm_reset && Screen::fits(viewport_)) {
             const int direction = event.kind == MouseEvent::Kind::up ? -1 : 1;
-            if (ui_.browsing())
+            if (ui_.docs) {
+                if (ui_.docs->reading)
+                    ui_.docs->scroll += 3 * direction;
+                else
+                    ui_.docs->cursor = std::clamp(ui_.docs->cursor + direction, 0, int(ui_.course.docs.size()) - 1);
+            } else if (ui_.browsing())
                 ui_.cursor = std::clamp(ui_.cursor + direction, 0, count() - 1);
             else if (ui_.scrollable_sidebar.contains(event.position))
                 ui_.sidebar_scroll = std::max(0, ui_.sidebar_scroll + 3 * direction);
@@ -534,12 +566,13 @@ private:
 
 } // namespace
 
-int pick_workshop(const std::vector<Course> &courses)
+WorkshopChoice pick_workshop(const std::vector<Course> &courses)
 {
     if (courses.empty())
-        return -1;
+        return {-1, false};
 
     QEventLoop loop;
+    bool docs = false;
     Picker picker{courses};
     QSize viewport;
     Shortcuts shortcuts;
@@ -557,15 +590,22 @@ int pick_workshop(const std::vector<Course> &courses)
                 continue;
             if (key == "\r" || key == "\n")
                 return loop.exit(picker.cursor);
+            if (key == "i" && !courses[picker.cursor].docs.empty()) {
+                docs = true;
+                return loop.exit(picker.cursor);
+            }
 
             int delta = 0;
             if (key == "j" || key == "\033[B") delta = 1;
             if (key == "k" || key == "\033[A") delta = -1;
             if (const auto event = mouse_event(key)) {
                 if (event->kind == MouseEvent::Kind::click) {
-                    for (const auto &control : picker.controls)
-                        if (control.area.contains(event->position))
+                    for (const auto &control : picker.controls) {
+                        if (control.area.contains(event->position)) {
+                            docs = control.shortcut == "i";
                             return loop.exit(control.index);
+                        }
+                    }
                 } else {
                     delta = event->kind == MouseEvent::Kind::up ? -1 : 1;
                 }
@@ -583,11 +623,11 @@ int pick_workshop(const std::vector<Course> &courses)
     });
     clock.start(100);
     draw();
-    return loop.exec();
+    return {loop.exec(), docs};
 }
 
-int run_workshop(Course course, const QString &mode, const QString &number)
+int run_workshop(Course course, const QString &mode, int index)
 {
-    Workshop workshop(std::move(course), mode, number);
+    Workshop workshop(std::move(course), mode, index);
     return QCoreApplication::exec();
 }

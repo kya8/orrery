@@ -5,6 +5,11 @@ schedule exposures. The course assumes you know C++ and have never
 written assembly. Each lesson starts with a working function that
 gets something wrong.
 
+Read [Assembly for a C++ programmer](docs/asm-for-cpp.md) or
+[Tracing and debugging assembly](docs/tooling.md). Press **i** in the
+workshop to browse the guides or run `./orrery asm docs` from the
+repository root.
+
 ## Set up the assembler and emulator
 
 Follow the [Orrery setup guide](../../README.md#start-learning), then

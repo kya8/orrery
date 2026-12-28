@@ -4,6 +4,10 @@ Operate a telescope from the console and the browser. The course assumes
 you know C++ and starts with JavaScript modules. The examples share a
 setting with the QML course. Every lesson stands on its own.
 
+Read [JavaScript and TypeScript for C++ programmers](docs/js-for-cpp.md)
+or [Running and diagnosing lessons](docs/tooling.md). Press **i** in
+the workshop or run `./orrery js-ts docs` to browse both guides.
+
 ## Install TypeScript
 
 After [setting up Orrery](../../README.md#start-learning), install the

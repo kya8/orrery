@@ -2,9 +2,9 @@
 name: author-workshop
 description: >-
   Create, extend or validate an interactive programming workshop in this
-  repository. Use when authoring a curriculum, exercises, hints, reference
-  answers, checks or a new technology runner. For requests to solve a lesson,
-  use the learner commands instead.
+  repository. Use when authoring a curriculum, companion guides, exercises,
+  hints, reference answers, checks or a new technology runner. To solve
+  a lesson, use the learner commands instead.
 ---
 
 # Orrery workshop author
@@ -20,6 +20,19 @@ Give each lesson one observable goal, a plausible mistake and a check that
 distinguishes it. Reuse a setting, with fresh inputs and independent starters
 so a learner can jump ahead. Reserve a final exercise for combining skills.
 For examples, compare the exposure meters in `qml` and `js-ts`.
+
+## Write companion guides
+
+For a new course, add two short, independent guides under `docs/`. Connect
+the learner's prior knowledge to the new technology in one. In the other,
+walk through a real debugging session using the workshop's tools. Give
+readers a prediction to make and a result they can reproduce. Link to
+relevant lessons, demos and the other guide without revealing the answers.
+Keep shared launcher instructions in the root README.
+
+Follow the [guide format](references/format.md#companion-guides). Link the
+guides from the workshop README and mention `./orrery <slug> docs` and
+the **i** shortcut. When extending a course, revisit affected examples.
 
 ## Build a lesson
 
@@ -48,3 +61,7 @@ Inspect negative diagnostics and try another valid approach if a check might
 accidentally require one particular implementation. Run the example or demo
 to assess the learner experience. Report missing prerequisites and any checks
 you could not perform. Leave learner copies and progress untouched.
+
+Check the guide list with `./orrery <slug> --plain docs` and open each
+guide by name. Check relative links, example output and terminal wrapping.
+In the TUI, use **i**, **Enter** and **Esc** to check navigation.

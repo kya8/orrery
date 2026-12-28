@@ -4,6 +4,9 @@ The guide camera sends one unsigned byte per pixel. Run
 `./orrery asm run 08`. Why does a single bright pixel work while a row
 of two pixels loses its second reading?
 
+For a step-by-step reading of this starter's machine code and register
+trace, open `./orrery asm docs tooling`.
+
 ## Build a loop from branches
 
 Think of a C++ loop with a test before its body. Each trip through the

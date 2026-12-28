@@ -46,7 +46,7 @@ discovers packages by directory name. Include the slug in examples like
   of actual failing diagnostics. Keep learner code out of validation paths.
 - Optional `demos` is an array of objects with `name`, `title` and `key`.
   Use a free lowercase shortcut such as `m` or `b` and a matching directory
-  under `demos/`.
+  under `demos/`. Leave `i` available for Docs.
 - The Node runner uses `check.mjs` (node:test) and `run.mjs` or a standalone
   `index.html`. Use native modules and erasable TypeScript in `.mts` files.
   Run `npm ci --prefix runners/node` or
@@ -60,6 +60,20 @@ discovers packages by directory name. Include the slug in examples like
 - For Qt, follow the QML package's `kind` values and CMake target conventions.
   Qt builds need each course's lesson targets to follow the `lesson_NN`
   naming convention. The supplied preview loads `Main.qml`.
+
+## Companion guides
+
+Orrery discovers `docs/<name>.md` directly inside a workshop in filename
+order. Use lowercase letters, numbers and single hyphens for names.
+Start the file with `# Title` and include a nonempty body. No manifest
+entry or runner is required to read a guide. Other assets such as PNGs
+can share the directory. Keep every Markdown line below 80 characters.
+
+Use `##` sections, short lists, fenced examples and relative Markdown
+links. Use `./orrery <slug> docs <name>` in lesson text to point to a
+guide. For example, `./orrery qml docs qt-for-cpp` reads
+`workshops/qml/docs/qt-for-cpp.md`. Avoid depending on a browser,
+external links or a completed exercise for the explanation.
 
 ## Adding a runner
 

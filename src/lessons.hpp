@@ -41,6 +41,12 @@ struct Demo {
     QByteArray key;
 };
 
+struct Guide {
+    QString name;
+    QString title;
+    QString reading;
+};
+
 struct RunnerSpec {
     QString name;
     QStringList command;
@@ -55,6 +61,7 @@ struct Course {
     QString runner_name;
     std::vector<Lesson> lessons;
     std::vector<Demo> demos;
+    std::vector<Guide> docs;
 
     QString root() const { return "workshops/" + name; }
     QString build_root() const { return "build/" + root(); }

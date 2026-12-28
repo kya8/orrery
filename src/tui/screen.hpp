@@ -7,10 +7,19 @@
 #include <QRect>
 #include <QStringList>
 
+#include <optional>
+
 enum class Page { lesson, task, hints, output, diff, help };
 
 struct Screen {
     Course course;
+
+    struct DocView {
+        int cursor = 0;
+        bool reading = false;
+        int scroll = 0;
+    };
+    std::optional<DocView> docs;
 
     // Rebuilt with each frame so the active controls match the visible cells.
     struct Control {

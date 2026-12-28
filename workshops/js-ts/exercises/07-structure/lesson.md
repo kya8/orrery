@@ -35,3 +35,6 @@ Run `./orrery js-ts check 07` and inspect `types.mts`.
 Each `@ts-expect-error` marks a call the compiler should reject. If a
 directive becomes unused, you've admitted an invalid call. Try making
 `altitude` optional to see which call slips through.
+
+Run `./orrery js-ts docs tooling` for a walkthrough of the compiler's
+first diagnostic and the difference between type checks and runtime tests.

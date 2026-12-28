@@ -26,7 +26,7 @@ Developer PowerShell matching your Qt kit.
 
 ```sh
 ./orrery                     # Pick a workshop
-./orrery workshops           # List courses and their runners
+./orrery workshops           # List courses, lesson and guide counts, runners
 ./orrery qml                 # Resume QML
 ./orrery js-ts 04            # Open one lesson
 ./orrery js-ts edit 04       # Open its files in your editor
@@ -47,6 +47,18 @@ export ORRERY_WORKSHOP=js-ts
 In PowerShell set `$env:ORRERY_WORKSHOP = 'js-ts'`. With no selection,
 an interactive launch opens the picker. In plain text or a pipe it lists
 workshops. Commands that need a workshop require an explicit selection.
+
+## Companion guides
+
+Press **i** in the workshop picker or during a lesson to browse Docs.
+Open a guide with **Enter**, switch guides with **← →** and use **Esc**
+to go back. You can read before installing a workshop's runner.
+
+```sh
+./orrery js-ts docs                 # Browse the JavaScript and TS guides
+./orrery asm docs asm-for-cpp       # Open a guide by name
+./orrery qml --plain docs tooling   # Print the Markdown
+```
 
 ## Choose a runner
 
@@ -70,6 +82,7 @@ a retry with another runtime.
 |---|---|
 | ← → or l | Switch lessons or browse the course |
 | 1–5 | Read the lesson, task, hints, output or diff |
+| i | Browse companion guides or return to your lesson |
 | e | Edit your copy in `VISUAL` or `EDITOR` |
 | Enter | Check and start watching for saves |
 | r or s | Run your version or the reference answer |
@@ -86,9 +99,10 @@ Added files survive a reset. Deleting `build/` leaves your work intact.
 ## Author a workshop
 
 A workshop is a directory under `workshops/` with a `workshop.json`
-manifest, lesson folders and optional demos. The shared engine handles
-navigation, staging, progress and diffs. Each runner gets the selected
-action and a working directory. The Qt runner uses CMake and CTest.
+manifest, lesson folders, optional guides in `docs/` and demos.
+The shared engine handles navigation, staging, progress and diffs.
+Each runner receives an action and a working directory.
+The Qt runner uses CMake and CTest.
 The JavaScript runner uses Node or Bun and the same TypeScript compiler.
 
 Use the [authoring skill](.agents/skills/author-workshop/SKILL.md) in
