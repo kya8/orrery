@@ -1,51 +1,20 @@
+#include "workshop.hpp"
+#include "job.hpp"
 #include "screen.hpp"
 #include "terminal.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QFile>
-#include <QProcess>
 #include <QRegularExpression>
-#include <QSignalBlocker>
-#include <QSocketNotifier>
 #include <QTimer>
 
 #include <algorithm>
 #include <array>
-#include <clocale>
 #include <cstdio>
-#include <map>
 #include <stdexcept>
 #include <utility>
-#include <unistd.h>
 
 namespace {
-
-QByteArray contents(const QString &path)
-{
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
-}
-
-std::vector<Lesson> course()
-{
-    std::vector<Lesson> lessons;
-    const QRegularExpression task_heading{"\n## (Your edit|Edit )"};
-    for (const auto &name : QDir("exercises").entryList({"[0-9][0-9]-*"}, QDir::Dirs, QDir::Name)) {
-        const auto root = "exercises/" + name + "/";
-        Lesson item;
-        item.name = name;
-        item.reading = QString::fromUtf8(contents(root + "lesson.md"));
-        item.hints = QString::fromUtf8(contents(root + "hint.md"));
-        item.title = item.reading.section('\n', 0, 0).section(" · ", 1);
-        item.task = item.reading.mid(std::max<qsizetype>(0, item.reading.indexOf(task_heading)));
-        item.files = QDir(root + "solution").entryList(QDir::Files, QDir::Name);
-        lessons.push_back(std::move(item));
-    }
-    if (lessons.empty())
-        throw std::runtime_error("Run the workshop from its project directory.");
-    return lessons;
-}
 
 // Keep terminal control bytes in compiler messages and diffs out of the display.
 QString plain_text(const QByteArray &output)
@@ -53,31 +22,6 @@ QString plain_text(const QByteArray &output)
     static const QRegularExpression escapes{R"(\x1b\[[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f])"};
     return QString::fromUtf8(output).remove(escapes).replace('\t', "    ")
         .replace(QDir::currentPath() + "/", "").trimmed();
-}
-
-// Only short local operations use this path. Builds and tests run asynchronously.
-QString query(const QStringList &args, bool *success = nullptr)
-{
-    QProcess process;
-    process.setProcessChannelMode(QProcess::MergedChannels);
-    process.start("./learn", args);
-    const bool finished = process.waitForFinished(5000);
-    if (success)
-        *success = finished && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
-    if (!finished)
-        return process.errorString();
-    return plain_text(process.readAll());
-}
-
-using Sources = std::map<QString, QByteArray>;
-
-Sources snapshot(const Lesson &item)
-{
-    const QDir folder(item.folder());
-    Sources files;
-    for (const auto &name : folder.entryList({"*.qml", "*.cpp", "*.hpp", "*.txt"}, QDir::Files))
-        files.emplace(name, contents(folder.filePath(name)));
-    return files;
 }
 
 QString diagnosis(const QString &log)
@@ -93,27 +37,12 @@ QString diagnosis(const QString &log)
     return "Open Output for details.";
 }
 
-void stop(QProcess &process)
-{
-    // Each job has its own session. Include nested CMake and test processes.
-    const auto pid = static_cast<pid_t>(process.processId());
-    if (pid <= 0)
-        return;
-    const QSignalBlocker block(process);
-    ::kill(-pid, SIGTERM);
-    if (!process.waitForFinished(500)) {
-        ::kill(-pid, SIGKILL);
-        process.waitForFinished(500);
-    }
-}
-
 class Workshop {
 public:
     Workshop(const QString &mode, const QString &number)
         : advance_(mode == "watch" && number.isEmpty()), once_(mode == "watch" && !number.isEmpty())
     {
         ui_.lessons = course();
-        refresh_progress();
         const int next = unfinished();
         int selected = next == count() ? 0 : next;
         if (!number.isEmpty()) {
@@ -125,8 +54,15 @@ public:
         }
 
         for (auto *process : {&job_, &preview_}) {
-            process->setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
-            process->setProcessChannelMode(QProcess::MergedChannels);
+            QObject::connect(process, &QProcess::errorOccurred, [this, process](QProcess::ProcessError error) {
+                if (error != QProcess::FailedToStart)
+                    return;
+                if (process == &preview_)
+                    ui_.preview_key.clear();
+                ui_.output = process->errorString();
+                message("Launch failed", ui_.output, Tone::red);
+                draw();
+            });
         }
         QObject::connect(&job_, &QProcess::finished, [this](int code, QProcess::ExitStatus status) {
             checked(code == 0 && status == QProcess::NormalExit);
@@ -165,8 +101,8 @@ public:
                 open(unfinished());
             }
         });
-        QObject::connect(&keyboard_, &QSocketNotifier::activated, [this] {
-            keys_ += terminal_.read_key();
+        terminal_.on_input([this](const QByteArray &data) {
+            keys_ += data;
             input();
             draw();
         });
@@ -189,20 +125,13 @@ public:
         draw();
     }
 
-    ~Workshop()
-    {
-        stop(job_);
-        stop(preview_);
-    }
-
 private:
     Screen ui_;
     Terminal terminal_;
-    QSocketNotifier keyboard_{STDIN_FILENO, QSocketNotifier::Read};
     QTimer clock_, debounce_, advance_timer_, escape_;
     QByteArray keys_;
     bool pasting_ = false;
-    QProcess job_, preview_;
+    Job job_, preview_;
     QString action_;
     QByteArray preview_log_;
     std::array<int, 6> positions_{};
@@ -215,9 +144,8 @@ private:
 
     void refresh_progress()
     {
-        const auto passed = query({"--progress"}).split('\n');
         for (auto &item : ui_.lessons)
-            item.passed = passed.contains(item.name);
+            item.passed = passed(item);
     }
 
     int unfinished() const
@@ -247,7 +175,11 @@ private:
         ui_.scroll = positions_[int(target)];
         ui_.page = target;
         if (target == Page::diff) {
-            ui_.diff = query({"diff", ui_.active().id()});
+            try {
+                ui_.diff = plain_text(diff(ui_.active()).toUtf8());
+            } catch (const std::exception &error) {
+                ui_.diff = QString::fromUtf8(error.what());
+            }
             if (ui_.diff.isEmpty())
                 ui_.diff = "Your files match the reference answer.";
         }
@@ -257,8 +189,8 @@ private:
     {
         if (index < 0 || index >= count())
             return;
-        stop(job_);
-        stop(preview_);
+        job_.stop();
+        preview_.stop();
         debounce_.stop();
         advance_timer_.stop();
         ui_.preview_key.clear();
@@ -269,16 +201,18 @@ private:
         ui_.scroll = 0;
         page(Page::lesson);
         const auto &item = ui_.active();
-        // Prepare missing files through the same entry point as the plain CLI.
-        bool ready;
-        const auto result = query({"show", item.id()}, &ready);
-        sources_ = snapshot(item);
         ui_.output = "Press Enter to run the checks.";
-        if (!ready) {
-            ui_.output = result;
+        try {
+            stage(item);
+            sources_ = snapshot(item);
+        } catch (const std::exception &error) {
+            ui_.output = QString::fromUtf8(error.what());
             page(Page::output);
             message("Setup failed", "Open Output for details.", Tone::red);
-        } else if (item.passed && !once_) {
+            draw();
+            return;
+        }
+        if (item.passed && !once_) {
             message("Passed", "Edit a file or press Enter to check again.", Tone::green);
         } else if (ui_.watching) {
             message("Ready", "Preparing checks…", Tone::cyan);
@@ -299,7 +233,12 @@ private:
             draw();
         if (++ticks_ % 3)
             return;
-        auto files = snapshot(ui_.active());
+        Sources files;
+        try {
+            files = snapshot(ui_.active());
+        } catch (const std::exception &) {
+            return; // Retry a file that is being replaced by an editor.
+        }
         if (files == sources_)
             return;
         sources_ = std::move(files);
@@ -332,9 +271,9 @@ private:
             ui_.scroll = 0;
         if (command == "check")
             ui_.watching = true;
-        ui_.output = "Running ./learn " + command + " " + ui_.active().id() + " …";
+        ui_.output = QString("Running %1 %2 %3 …").arg(launcher, command, ui_.active().id());
         message(command == "lint" ? "Linting" : "Checking", ui_.output, Tone::cyan);
-        job_.start("./learn", {command, ui_.active().id()});
+        job_.start(QCoreApplication::applicationFilePath(), {command, ui_.active().id()});
         draw();
     }
 
@@ -370,7 +309,7 @@ private:
             return;
         }
         const bool toggle = ui_.preview_key == shortcut;
-        stop(preview_);
+        preview_.stop();
         ui_.preview_key.clear();
         if (toggle) {
             message("Stopped", "Preview closed.", Tone::muted);
@@ -383,27 +322,19 @@ private:
         const bool demo = shortcut == "m" || shortcut == "b";
         const QString kind = shortcut == "m" ? "observatory" : shortcut == "b" ? "bindings" :
                              shortcut == "s" ? "solution" : "run";
-        preview_.start("./learn", demo ? QStringList{"demo", kind} : QStringList{kind, ui_.active().id()});
+        preview_.start(QCoreApplication::applicationFilePath(), demo ? QStringList{"demo", kind} : QStringList{kind, ui_.active().id()});
         message(kind == "solution" ? "Reference" : "Running", "Press the same key again to stop.", Tone::violet);
     }
 
     void edit(int index)
     {
-        auto command = QProcess::splitCommand(qEnvironmentVariable("VISUAL", qEnvironmentVariable("EDITOR", "vi")));
-        if (command.isEmpty())
-            return;
-        const auto program = command.takeFirst();
         const auto &item = ui_.active();
+        QStringList files;
         for (int i = 0; i < item.files.size(); ++i)
             if (index < 0 || index == i)
-                command << item.folder() + "/" + item.files[i];
+                files << QDir::toNativeSeparators(item.folder() + "/" + item.files[i]);
         terminal_.suspend();
-        QProcess editor;
-        editor.setInputChannelMode(QProcess::ForwardedInputChannel);
-        editor.setProcessChannelMode(QProcess::ForwardedChannels);
-        editor.start(program, command);
-        const bool ok = editor.waitForFinished(-1) && editor.exitStatus() == QProcess::NormalExit
-            && editor.exitCode() == 0;
+        const bool ok = launch_editor(files);
         terminal_.resume();
         if (!ok)
             message("Editor failed", "Check $VISUAL or $EDITOR.", Tone::red);
@@ -430,16 +361,15 @@ private:
         if (ui_.confirm_reset) {
             ui_.confirm_reset = false;
             if (key == "y") {
-                stop(job_);
-                stop(preview_);
-                bool ok;
-                const auto result = query({"reset", ui_.active().id()}, &ok);
-                refresh_progress();
-                open(ui_.current);
-                if (ok)
-                    message("Reset", result, Tone::yellow);
-                else {
-                    ui_.output = result;
+                job_.stop();
+                preview_.stop();
+                try {
+                    stage(ui_.active(), true);
+                    refresh_progress();
+                    open(ui_.current);
+                    message("Reset", "Restored " + ui_.active().folder() + " and cleared its progress.", Tone::yellow);
+                } catch (const std::exception &error) {
+                    ui_.output = QString::fromUtf8(error.what());
                     page(Page::output);
                     message("Reset failed", "Check the local exercise folder.", Tone::red);
                 }
@@ -577,15 +507,8 @@ private:
 
 } // namespace
 
-int main(int argc, char *argv[])
+int run_workshop(const QString &mode, const QString &number)
 {
-    QCoreApplication app(argc, argv);
-    std::setlocale(LC_CTYPE, "");
-    try {
-        Workshop workshop(app.arguments().value(1, "tui"), app.arguments().value(2));
-        return app.exec();
-    } catch (const std::exception &error) {
-        std::fprintf(stderr, "%s\n", error.what());
-        return 1;
-    }
+    Workshop workshop(mode, number);
+    return QCoreApplication::exec();
 }

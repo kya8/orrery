@@ -11,10 +11,24 @@ Quick Test and the QML tools. If Qt is outside CMake's search paths, set
 `Qt6_ROOT` to the kit directory containing `bin`, `lib` and `qml` before
 the first build. Replace the example path with your own.
 
+On macOS and Linux, run
+
 ```sh
 export Qt6_ROOT="/path/to/your/qt-kit"
 ./learn
 ```
+
+On Windows, open a Developer PowerShell for Visual Studio in Windows
+Terminal. Match the compiler architecture to your Qt kit. Run
+
+```powershell
+$env:Qt6_ROOT = 'C:\path\to\your\qt-kit'
+.\learn.ps1
+```
+
+Use `.\learn.ps1` wherever this guide shows `./learn`. For example, run
+`.\learn.ps1 verify` to check all reference answers. The TUI needs a
+modern terminal with virtual terminal input and output.
 
 To switch kits or set up an IDE, see [Builds and tools](docs/tooling.md).
 
@@ -31,11 +45,14 @@ Press any key during that pause to stay.
 | ↑ ↓ or j k | Scroll the current page. Page Up and Page Down also work. |
 | ← → or l | Switch lessons or browse the course. Enter opens a lesson. |
 | 1–5 or Tab | Switch between Lesson, Task, Hints, Output and Diff. |
-| e | Open the listed files in `$VISUAL`, `$EDITOR` or `vi`. |
+| e | Open the listed files in your editor (`VISUAL` or `EDITOR`). |
 | Enter | Check now and watch for edits. |
 | r or s | Run your version or the solution. Press again to close. |
 | m or b | Launch Lunar Observatory or Binding bench. |
 | ? or q | Show shortcuts or quit. |
+
+The default editor is Notepad on Windows and `vi` on Unix. You can also
+scroll with the mouse wheel and click tabs, lessons, files and controls.
 
 Prefer to see QML first? Open lesson 04 and press **r** to preview it.
 

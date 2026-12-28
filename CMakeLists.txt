@@ -6,18 +6,30 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
 
 # find_package honors the Qt6_ROOT environment variable for local kits.
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
 option(WORKSHOP_TUI_ONLY "Build the terminal UI independently of the exercises" OFF)
-if(UNIX)
-    add_executable(workshop
-        src/tui/main.cpp
-        src/tui/screen.cpp
-        src/tui/markdown.cpp
-        src/tui/terminal.cpp
-    )
-    target_link_libraries(workshop PRIVATE Qt6::Core)
+add_executable(workshop
+    src/main.cpp
+    src/lessons.cpp
+    src/tui/workshop.cpp
+    src/tui/job.cpp
+    src/tui/screen.cpp
+    src/tui/markdown.cpp
+    src/tui/terminal.cpp
+)
+target_link_libraries(workshop PRIVATE Qt6::Core)
+if(WIN32)
+    target_sources(workshop PRIVATE src/tui/terminal_windows.cpp)
+    target_compile_definitions(workshop PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/qt-bin.txt"
+        CONTENT "$<TARGET_FILE_DIR:Qt6::Core>")
+else()
+    target_sources(workshop PRIVATE src/tui/terminal_unix.cpp)
 endif()
 if(WORKSHOP_TUI_ONLY)
     # A half-written exercise CMakeLists.txt must not break the launcher.

@@ -77,4 +77,8 @@ function(add_lesson name)
     endif()
     set_tests_properties(${checks} PROPERTIES TIMEOUT 15 ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1;QT_LOGGING_RULES=qt.qpa.fonts.warning=false")
+    if(WIN32)
+        set_tests_properties(${checks} PROPERTIES ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+    endif()
 endfunction()

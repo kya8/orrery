@@ -2,8 +2,10 @@
 
 [Course map](../README.md) · [Qt for a C++ programmer](qt-for-cpp.md)
 
-All commands below start at the workspace root. `learn` is a small Bash
-front end. The actual builds, runtime checks and lint targets are available
+All commands below start at the workspace root. The `learn` and `learn.ps1`
+scripts build and start the same C++23 launcher in `build/tui/bin`. Its
+separate CMake preset keeps the launcher available even if a CMake edit
+breaks an exercise. The build, check and lint targets are also available
 directly through CMake and CTest.
 
 ## Select a kit
@@ -14,8 +16,23 @@ For a local installation, set it to the desktop kit directory containing
 The launcher, all three presets and both standalone demos use the same
 setting.
 
+On Windows, use a Visual Studio Developer PowerShell in Windows Terminal.
+Choose a compiler target that matches the Qt kit, such as x64 for an
+x64 MSVC kit. Use `.\learn.ps1` for the guide's `./learn` commands.
+
+```powershell
+$env:Qt6_ROOT = 'C:\path\to\your\qt-kit'
+.\learn.ps1 tui 04
+```
+
+The PowerShell launcher adds the selected Qt binary directory to `PATH`
+for the session it launches. For direct runs of a built executable, use
+`$env:PATH = "$env:Qt6_ROOT\bin;$env:PATH"` in that shell.
+
+On macOS and Linux, select a kit with `export Qt6_ROOT="/path/to/your/qt-kit"`.
+The CMake commands below work on all three platforms.
+
 ```sh
-export Qt6_ROOT="/path/to/your/qt-kit"
 cmake --list-presets
 cmake --preset dev
 cmake --build --preset dev
@@ -33,7 +50,6 @@ the new `Qt6_ROOT` and refresh the presets you use. Your edits live
 outside the build tree.
 
 ```sh
-"$Qt6_ROOT/bin/qtpaths" --qt-version
 cmake --fresh --preset tui
 cmake --fresh --preset dev
 cmake --fresh --preset solutions
@@ -55,7 +71,7 @@ cmake --build --preset dev --target run_11
 Replace 11 with a two-digit lesson number. `prepare_NN` builds prerequisites,
 `run_NN` launches the example, and `lint_NN` covers the view files from 03
 on. The CTest filter matches the lesson number at the start of each name.
-Lesson 03 has separate lint and launch checks. Only the `learn` wrapper
+Lesson 03 has separate lint and launch checks. Only the workshop launcher
 records progress.
 
 **Reference builds** use a second preset.

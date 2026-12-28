@@ -1,9 +1,9 @@
 #include "screen.hpp"
 #include "markdown.hpp"
+#include "terminal.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cwchar>
 
 namespace {
 
@@ -15,8 +15,7 @@ int columns(QStringView text, qsizetype &i)
         return 1;
     const auto cp = ch.isHighSurrogate() && i < text.size() && text[i].isLowSurrogate()
         ? QChar::surrogateToUcs4(ch, text[i++]) : ch.unicode();
-    const int width = ::wcwidth(static_cast<wchar_t>(cp));
-    return width < 0 ? 1 : width;
+    return Terminal::cell_width(cp);
 }
 
 QString fit(QStringView text, int width, bool ellipsis = true)
@@ -249,7 +248,7 @@ std::vector<Line> content(const Screen &ui, int width)
             "- **← →** switch lessons. **l** opens the course. **n** finds the next unfinished lesson.\n"
             "- **Tab** cycles pages. **1–5** jump to a page. **Esc** returns to the lesson.\n"
             "## Practice\n"
-            "- **e** edits the listed files in $VISUAL, $EDITOR or vi. Save and close to return.\n"
+            "- **e** edits the listed files in your editor. Save and close to return.\n"
             "- **Enter** checks your code. **r** runs your version. **s** runs the solution. Press again to stop.\n"
             "- **m** opens Lunar Observatory. **b** opens Binding bench.\n"
             "- **t** shows the task. **h** opens hints. **o** shows output. **d** compares with the solution.\n"

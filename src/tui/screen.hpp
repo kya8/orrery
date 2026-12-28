@@ -1,23 +1,11 @@
 #pragma once
 
 #include "text.hpp"
+#include "../lessons.hpp"
 
 #include <QByteArray>
 #include <QRect>
 #include <QStringList>
-
-struct Lesson {
-    QString name;
-    QString title;
-    QString reading;
-    QString task;
-    QString hints;
-    QStringList files;
-    bool passed = false;
-
-    QString id() const { return name.left(2); }
-    QString folder() const { return "local/exercises/" + name; }
-};
 
 enum class Page { lesson, task, hints, output, diff, help };
 
