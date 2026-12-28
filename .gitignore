@@ -8,3 +8,5 @@ CMakeUserPresets.json
 
 *.local.*
 AGENTS.override.md
+
+/runners/node/node_modules/
