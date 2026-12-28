@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orrery Workshop Author"
+  short_description: "Create and validate interactive programming workshops"
+  default_prompt: "Use $author-workshop to design and verify an interactive course for this repository."
