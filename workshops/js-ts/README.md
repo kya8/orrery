@@ -4,49 +4,19 @@ Operate a telescope from the console and the browser. The course assumes
 you know C++ and starts with JavaScript modules. The examples share a
 setting with the QML course. Every lesson stands on its own.
 
-## Choose your tools
+## Install TypeScript
 
-Set up the [shared launcher](../../README.md) first. Qt Core is needed
-for the terminal app. This workshop uses neither Qt Quick nor a browser
-server. Run the commands below from the repository root. Substitute
-`.\orrery.ps1 js-ts` for `./orrery js-ts` in Windows PowerShell.
-In a terminal, `./orrery` opens the picker unless `ORRERY_WORKSHOP` is set.
-Naming `js-ts` on the command line overrides that setting.
+After [setting up Orrery](../../README.md#start-learning), install the
+compiler once with either [supported runtime](../../README.md#choose-a-runner).
+Both lockfiles pin the same version.
 
-With Node.js 24+ and npm, run
+| Tools | Install command |
+|---|---|
+| Node.js and npm | `npm ci --prefix runners/node` |
+| Bun | `bun install --cwd runners/node --frozen-lockfile` |
 
-```sh
-npm ci --prefix runners/node
-./orrery js-ts
-```
-
-With Bun 1.5+, run
-
-```sh
-bun install --cwd runners/node --frozen-lockfile
-./orrery js-ts -r bun
-```
-
-Choose either install command. Both lockfiles pin the same TypeScript
-compiler. Orrery selects the first compatible runtime it finds, checking
-Node.js first, then Bun. Set `ORRERY_RUNNER` to `node` or `bun` to choose
-one for your shell. The `-r` and `--runner` options override that setting
-for one invocation. The selected runtime runs examples, tests and the
-compiler. Switching runtimes keeps your edits and progress.
-
-If both runtimes are installed, compare the results of the same check.
-
-```sh
-./orrery js-ts -r node check 01
-./orrery js-ts --runner bun check 01
-```
-
-Run `./orrery js-ts lessons` to see your progress. Open a lesson with
-`./orrery js-ts 01` or its files with `./orrery js-ts edit 01`.
-Edit the files listed under the lesson title. Your copies live in
-`local/workshops/js-ts/exercises/`. The launcher checks on save. Press
-**h** for hints and **o** for the full compiler or test output. The
-browser examples print a local URL. Open it and reload after editing.
+Browser examples print a local file URL. Open it in your browser and
+reload after each edit. You don't need a web server or Qt Quick.
 
 ## Course map
 
@@ -99,8 +69,7 @@ after its own checks succeed. Read the [Bun runtime guide][run] and
 
 From the repository root, try the starter for lesson 07. It runs, yet its
 declared parameter type rejects one valid caller. Compare the result with
-the strict compiler diagnostics. Add `--runner bun` before the command
-to use Bun throughout.
+the strict compiler diagnostics.
 
 ```sh
 ./orrery js-ts run 07
@@ -108,7 +77,7 @@ to use Bun throughout.
 ./orrery js-ts check 07
 ```
 
-Both paths run `tsc --strict --noEmit` on the lesson's `.mts` files
+Node.js and Bun run `tsc --strict --noEmit` on the lesson's `.mts` files
 during lint and check. For JavaScript, lint uses Node syntax checks or
 `bun lint`. The tests exercise runtime behavior separately. The compiler
 comes from the [locked runner package][pkg]. After installation the

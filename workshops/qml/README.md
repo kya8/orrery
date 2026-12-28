@@ -1,62 +1,20 @@
 # QML Workshop
 
-Build a small observatory, one working piece at a time. The course assumes
-you know C++ and starts with Qt from scratch. All 15 lessons, hints, reference
-answers and both demos live here locally.
+Start with Qt resources and signals in C++, then connect a Qt Quick
+interface to your own C++ objects. No prior Qt experience is required.
 
 ## Start here
 
-Run all commands from the [repository root](../../README.md).
-In a terminal, `./orrery` opens the workshop picker unless you've set
-`ORRERY_WORKSHOP`. Use `./orrery qml` to open QML regardless of that setting.
+Follow the [Orrery setup guide](../../README.md#start-learning). Your
+desktop Qt kit also needs Qt Quick, Quick Controls, Quick Test and the
+QML tools. For kit selection and IDE setup, see
+[Builds and tools](docs/tooling.md).
 
-Use C++23, CMake 3.25+, Ninja and desktop Qt 6.8+ with Quick, Quick Controls,
-Quick Test and the QML tools. If Qt is outside CMake's search paths, set
-`Qt6_ROOT` to the kit directory containing `bin`, `lib` and `qml` before
-the first build. Replace the example path with your own.
-
-On macOS and Linux, run
-
-```sh
-export Qt6_ROOT="/path/to/your/qt-kit"
-./orrery qml
-```
-
-On Windows, open a Developer PowerShell for Visual Studio in Windows
-Terminal. Match the compiler architecture to your Qt kit. Run
-
-```powershell
-$env:Qt6_ROOT = 'C:\path\to\your\qt-kit'
-.\orrery.ps1 qml
-```
-
-Use `.\orrery.ps1 qml` wherever this guide shows `./orrery qml`. Run
-`.\orrery.ps1 qml verify` to check all reference answers. The TUI needs a
-modern terminal with virtual terminal input and output.
-
-To switch kits or set up an IDE, see [Builds and tools](docs/tooling.md).
-
-The first launch builds the C++23 terminal interface in `build/tui/`.
-It opens the first unfinished lesson and checks your work on save.
 **Your first failure is intentional.** In
 [lesson 01](exercises/01-kit/lesson.md) you'll teach CMake to pack the
 missing station identifier. Edit the local file shown below the lesson
 title. A pass advances to the next unfinished lesson after two seconds.
 Press any key during that pause to stay.
-
-| Keys | Action |
-|---|---|
-| ↑ ↓ or j k | Scroll the current page. Page Up and Page Down also work. |
-| ← → or l | Switch lessons or browse the course. Enter opens a lesson. |
-| 1–5 or Tab | Switch between Lesson, Task, Hints, Output and Diff. |
-| e | Open the listed files in your editor (`VISUAL` or `EDITOR`). |
-| Enter | Check now and watch for edits. |
-| r or s | Run your version or the solution. Press again to close. |
-| m or b | Launch Lunar Observatory or Binding bench. |
-| ? or q | Show shortcuts or quit. |
-
-The default editor is Notepad on Windows and `vi` on Unix. You can also
-scroll with the mouse wheel and click tabs, lessons, files and controls.
 
 Prefer to see QML first? Open lesson 04 and press **r** to preview it.
 
@@ -111,6 +69,8 @@ or follow the links as you go. Each exercise stands on its own.
 
 ## Two complete examples
 
+Press **m** for Lunar Observatory or **b** for Binding bench.
+
 **[Lunar Observatory](demos/observatory/README.md)** · `./orrery qml demo`
 
 Scrub through a simulated lunar month. Follow one click from a QML preset
@@ -126,47 +86,19 @@ After 11, come back to see how C++ supplies an existing object to QML.
 
 ![The live meter reads 16% while the frozen meter holds 65%](docs/bindings.png)
 
-## Working at your own pace
+## Editing and checking QML
 
-| Command | Result |
-|---|---|
-| `./orrery qml lessons` | See progress. Lessons are never locked. |
-| `./orrery qml show 07` | Read the task and see which files to edit. |
-| `./orrery qml edit 07` | Open the lesson files in your editor. |
-| `./orrery qml hint 07` | Get increasingly specific suggestions. |
-| `./orrery qml check 07` | Check just this lesson and record a pass. |
-| `./orrery qml lint 07` | Get static diagnostics for the views. |
-| `./orrery qml run 07` | Run your current version. |
-| `./orrery qml solution 07` | Run the solution without changing your files. |
-| `./orrery qml diff 07` | Compare your work with the answer line by line. |
-| `./orrery qml reset 07` | Restore lesson 07 and clear its progress. |
-| `./orrery qml reset all` | Reset every lesson after confirmation. |
-| `./orrery qml check all` | Recheck all lessons. Unfinished ones will fail. |
-| `./orrery qml verify` | Build and check each reference answer in isolation. |
+See [Practice](../../README.md#practice) for the shared controls.
+To inspect an exercise, run `./orrery qml show 07`. This prepares any
+missing files in `local/exercises/07-signals/`. Leave `tst_lesson.qml`
+intact so the checks keep working. Use `./orrery qml lint 07` to get
+static diagnostics for the views.
 
-Omit the number to use the first unfinished lesson. `verify` defaults to
-all answers. Without a terminal, `./orrery qml` prints the next lesson once.
-In a terminal, `show`, `hint` and `lessons` open the reader. Use
-`./orrery qml --plain show 07` for text output. Piping output keeps the text
-interface automatically. Set `NO_COLOR=1` for a monochrome interface.
+Lessons 04–15 reload on QML saves and reset the scene's runtime state.
+Restart `./orrery qml run NN` after changing C++ or CMake. Lesson 03
+and the two demos embed their QML, so rerun them after any edit.
 
-**Your work** · `./orrery qml show 07` creates your copy in
-`local/exercises/07-signals/`. Running, watching or checking a lesson also
-prepares it automatically. Only missing files are copied. Leave
-`tst_lesson.qml` intact so the checks keep working.
-
-**Starting over** · `./orrery qml reset` restores the first unfinished lesson.
-Use a number to reset a specific lesson, including one you've passed.
-A single reset discards edits to that lesson's starter files and clears
-its progress without prompting. `./orrery qml reset all` asks once before
-restoring every lesson and clearing all progress. Enter `y` or `yes` to
-confirm, or press Enter to cancel. Both commands keep files you added.
-
-Git ignores both your copies and the progress records in `local/progress/`.
-They survive clearing `build/`. Further edits reopen a passed lesson.
-You can rebuild progress with `./orrery qml check all`. The tracked starters
-and answers in `workshops/qml/exercises/` supply the separate reference build.
-
-**Reloading** · Lessons 04–15 reload on QML saves and reset the scene's
-runtime state. Restart `./orrery qml run NN` after changing C++ or CMake.
-Lesson 03 and the two demos embed their QML, so rerun them after any edit.
+Editing a passed lesson reopens it. Run `./orrery qml check all` to
+rebuild progress. Unfinished lessons will fail. To start over entirely,
+`./orrery qml reset all` asks for confirmation before restoring all
+starters and clearing progress.
