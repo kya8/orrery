@@ -1,0 +1,114 @@
+{
+  "title": "QML Workshop",
+  "runners": [
+    {"name": "qt", "command": ["build/tui/bin/qt-runner"]}
+  ],
+  "requires": ["Qt 6.8+ with Quick, Quick Controls, Quick Test and QML tools"],
+  "demos": [
+    {"name": "observatory", "title": "Lunar Observatory", "key": "m"},
+    {"name": "bindings", "title": "Binding bench", "key": "b"}
+  ],
+  "lessons": [
+    {
+      "name": "01-kit",
+      "chapter": "I    Qt essentials",
+      "short_title": "Resources with CMake",
+      "kind": "console",
+      "console": true,
+      "lint": false,
+      "files": ["CMakeLists.txt"],
+      "failure": "No :/station/call-sign.txt"
+    },
+    {
+      "name": "02-events",
+      "short_title": "Signals and event loop",
+      "kind": "console",
+      "console": true,
+      "lint": false,
+      "files": ["main.cpp"],
+      "failure": "Expected both sends to return before receiving 7, then 9.",
+      "wrong_failure": "Expected both sends to return before receiving 7, then 9."
+    },
+    {
+      "name": "03-tools",
+      "short_title": "Modules and qmllint",
+      "kind": "module",
+      "files": ["Main.qml"],
+      "failure": "Unqualified access"
+    },
+    {
+      "name": "04-objects",
+      "chapter": "II   Qt Quick",
+      "kind": "preview",
+      "files": ["Main.qml"],
+      "failure": "Set the name on the root Rectangle."
+    },
+    {
+      "name": "05-bindings",
+      "kind": "preview",
+      "files": ["Main.qml"],
+      "failure": "Recompute the duration whenever either slider changes."
+    },
+    {
+      "name": "06-components",
+      "kind": "preview",
+      "files": ["ModeCard.qml"],
+      "failure": "Display each card's own title."
+    },
+    {
+      "name": "07-signals",
+      "kind": "preview",
+      "files": ["Main.qml", "Shutter.qml"],
+      "failure": "Emit the current burst size."
+    },
+    {
+      "name": "08-layouts",
+      "kind": "preview",
+      "files": ["Main.qml"],
+      "failure": "Give the details card a preferred width of 144."
+    },
+    {
+      "name": "09-delegates",
+      "kind": "preview",
+      "files": ["Main.qml"],
+      "failure": "Read targetName from the model."
+    },
+    {
+      "name": "10-states",
+      "kind": "preview",
+      "files": ["Main.qml"],
+      "failure": "Bind state to the requested position."
+    },
+    {
+      "name": "11-properties",
+      "chapter": "III  C++ interop",
+      "kind": "preview",
+      "files": ["exposure.hpp"],
+      "failure": "Notify QML after storing the new exposure."
+    },
+    {
+      "name": "12-methods",
+      "kind": "preview",
+      "files": ["Main.qml", "planner.hpp"],
+      "failure": "Return whole exposures for arbitrary budgets."
+    },
+    {
+      "name": "13-connections",
+      "kind": "preview",
+      "files": ["Main.qml", "shutter.hpp"],
+      "failure": "Publish one captured signal for a valid target."
+    },
+    {
+      "name": "14-model",
+      "kind": "preview",
+      "files": ["target_model.cpp"],
+      "failure": "Read the duration from the requested row."
+    },
+    {
+      "name": "15-capstone",
+      "kind": "preview",
+      "files": ["Main.qml", "capture_queue.cpp"],
+      "failure": "Signal a role change while the first job still has frames."
+    }
+  ]
+}

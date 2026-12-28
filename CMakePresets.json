@@ -3,7 +3,7 @@
   "configurePresets": [
     {
       "name": "dev",
-      "displayName": "Workshop · your exercises",
+      "displayName": "Orrery · your exercises",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
@@ -13,13 +13,13 @@
     },
     {
       "name": "tui",
-      "displayName": "Workshop · terminal interface",
+      "displayName": "Orrery · terminal interface",
       "inherits": "dev",
       "cacheVariables": { "WORKSHOP_TUI_ONLY": "ON" }
     },
     {
       "name": "solutions",
-      "displayName": "Workshop · reference answers",
+      "displayName": "Orrery · reference answers",
       "inherits": "dev",
       "cacheVariables": { "WORKSHOP_SOLUTIONS": "ON" }
     }

@@ -3,8 +3,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QProcess>
-#include <QRegularExpression>
 #include <QSaveFile>
 
 #include <algorithm>
@@ -13,14 +11,9 @@
 
 namespace {
 
-QString text(const QString &path)
-{
-    return QString::fromUtf8(contents(path)).replace("\r\n", "\n");
-}
-
 QString progress_path(const Lesson &item)
 {
-    return "local/progress/" + item.name;
+    return item.local + "/progress/" + item.name;
 }
 
 // Match the POSIX cksum records saved by earlier workshop versions.
@@ -41,7 +34,7 @@ std::uint32_t checksum(QByteArrayView data)
 
 QStringList lines(const QString &path)
 {
-    auto result = text(path).split('\n');
+    auto result = QString::fromUtf8(contents(path)).replace("\r\n", "\n").split('\n');
     if (result.last().isEmpty())
         result.removeLast();
     else
@@ -122,31 +115,20 @@ QByteArray contents(const QString &path)
     return data;
 }
 
-std::vector<Lesson> course()
+QStringList Lesson::edit_paths(int index) const
 {
-    std::vector<Lesson> lessons;
-    const QRegularExpression task_heading{"\n## (Your edit|Edit )"};
-    for (const auto &name : QDir("exercises").entryList({"[0-9][0-9]-*"}, QDir::Dirs, QDir::Name)) {
-        const auto root = "exercises/" + name + "/";
-        auto &item = lessons.emplace_back();
-        item.name = name;
-        item.reading = text(root + "lesson.md").replace("./learn", launcher);
-        item.hints = text(root + "hint.md").replace("./learn", launcher);
-        item.title = item.reading.section('\n', 0, 0).section(" · ", 1);
-        item.task = item.reading.mid(std::max<qsizetype>(0, item.reading.indexOf(task_heading)));
-        item.files = QDir(root + "solution").entryList(QDir::Files, QDir::Name);
-        item.passed = passed(item);
-    }
-    if (lessons.empty())
-        throw std::runtime_error("Run the workshop from its project directory.");
-    return lessons;
+    QStringList paths;
+    for (qsizetype i = 0; i < files.size(); ++i)
+        if (index < 0 || index == i)
+            paths << QDir::toNativeSeparators(folder() + "/" + files[i]);
+    return paths;
 }
 
 Sources snapshot(const Lesson &item)
 {
     const QDir folder(item.folder());
     Sources files;
-    for (const auto &name : folder.entryList({"*.qml", "*.cpp", "*.hpp", "*.txt"}, QDir::Files))
+    for (const auto &name : folder.entryList(QDir::Files | QDir::NoSymLinks))
         files.emplace(name, contents(folder.filePath(name)));
     return files;
 }
@@ -178,8 +160,8 @@ bool passed(const Lesson &item)
 
 void record_progress(const Lesson &item, const QByteArray &digest)
 {
-    if (!QDir().mkpath("local/progress"))
-        throw std::runtime_error("Cannot create local/progress.");
+    if (!QDir().mkpath(item.local + "/progress"))
+        throw std::runtime_error("Cannot create the progress folder.");
     QSaveFile file(progress_path(item));
     if (!file.open(QIODevice::WriteOnly) || file.write(digest) != digest.size() || !file.commit())
         throw std::runtime_error((file.fileName() + ": " + file.errorString()).toStdString());
@@ -192,18 +174,51 @@ void clear_progress(const Lesson &item)
         throw std::runtime_error((file.fileName() + ": " + file.errorString()).toStdString());
 }
 
+namespace {
+
+void copy_inputs(const Lesson &item, const QString &folder, const QString &variant, bool overwrite)
+{
+    if (!QDir().mkpath(folder))
+        throw std::runtime_error(("Cannot create " + folder).toStdString());
+    for (const auto &name : item.inputs) {
+        const auto target = folder + "/" + name;
+        if (!overwrite && QFileInfo::exists(target))
+            continue;
+        const auto wrong = item.source + "/wrong/" + name;
+        QString source = item.source + "/" + name;
+        if (variant == "wrong" && QFileInfo::exists(wrong))
+            source = wrong;
+        else if ((variant == "solution" || variant == "wrong") && item.files.contains(name))
+            source = item.source + "/solution/" + name;
+
+        const auto data = contents(source);
+        if (QFileInfo::exists(target) && contents(target) == data)
+            continue;
+        QSaveFile file(target);
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+            throw std::runtime_error((target + ": " + file.errorString()).toStdString());
+    }
+}
+
+} // namespace
+
 void stage(const Lesson &item, bool reset)
 {
-    QProcess cmake;
-    cmake.setProcessChannelMode(QProcess::MergedChannels);
-    cmake.start("cmake", {"-DLESSON=" + item.name, reset ? "-DRESET_LESSON=ON" : "-DRESET_LESSON=OFF",
-                          "-P", "cmake/Lessons.cmake"});
-    if (!cmake.waitForFinished())
-        throw std::runtime_error(cmake.errorString().toStdString());
-    if (cmake.exitStatus() != QProcess::NormalExit || cmake.exitCode() != 0)
-        throw std::runtime_error(cmake.readAll().toStdString());
+    copy_inputs(item, item.folder(), "work", reset);
     if (reset)
         clear_progress(item);
+}
+
+void stage_answer(const Lesson &item, const QString &folder, const QString &variant)
+{
+    // Reconcile generated answers only. A deleted check must never run from
+    // an earlier validation. Starter resets always preserve extra user files.
+    QDir destination(folder);
+    for (const auto &file : destination.entryList(QDir::Files)) {
+        if (!item.inputs.contains(file) && !destination.remove(file))
+            throw std::runtime_error(("Cannot remove stale " + destination.filePath(file)).toStdString());
+    }
+    copy_inputs(item, folder, variant, true);
 }
 
 QString diff(const Lesson &item)
@@ -211,7 +226,7 @@ QString diff(const Lesson &item)
     QStringList output;
     for (const auto &file : item.files) {
         const auto local = item.folder() + "/" + file;
-        const auto reference = "exercises/" + item.name + "/solution/" + file;
+        const auto reference = item.source + "/solution/" + file;
         const auto before = lines(local), after = lines(reference);
         if (before != after) {
             output << "--- " + local << "+++ " + reference;

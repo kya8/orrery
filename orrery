@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+cmake -P cmake/Bootstrap.cmake
+exec build/tui/bin/orrery "$@"

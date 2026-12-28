@@ -3,8 +3,10 @@
 #include "screen.hpp"
 #include "terminal.hpp"
 
+#include <QByteArrayList>
 #include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
 #include <QRegularExpression>
 #include <QTimer>
 
@@ -20,8 +22,7 @@ namespace {
 QString plain_text(const QByteArray &output)
 {
     static const QRegularExpression escapes{R"(\x1b\[[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f])"};
-    return QString::fromUtf8(output).remove(escapes).replace('\t', "    ")
-        .replace(QDir::currentPath() + "/", "").trimmed();
+    return QString::fromUtf8(output).remove(escapes).replace('\t', "    ").trimmed();
 }
 
 QString diagnosis(const QString &log)
@@ -30,26 +31,87 @@ QString diagnosis(const QString &log)
     for (const auto &line : lines) {
         if (line.startsWith("FAIL!"))
             return line.section("() ", -1).trimmed();
-        if (line.startsWith("No :/") || line.startsWith("Expected ") ||
-            line.startsWith("Warning:") || line.contains("error:") || line.contains("CMake Error"))
+        if (line.trimmed().startsWith("AssertionError"))
+            return line.section(": ", 1).trimmed();
+        if (line.startsWith("No :/") || line.startsWith("Expected ") || line.startsWith("Warning:")
+            || is_error(line))
             return line.trimmed();
     }
     return "Open Output for details.";
 }
 
+// Decode complete keys for both interactive views. Input can split an
+// escape sequence across reads or include several clicks in one read.
+class Shortcuts {
+public:
+    void listen(Terminal &terminal, auto handle)
+    {
+        escape_.setSingleShot(true);
+        QObject::connect(&escape_, &QTimer::timeout, [this, handle] {
+            if (std::exchange(keys_, {}) == "\033" && !pasting_)
+                handle(QByteArrayList{"\033"});
+        });
+        terminal.on_input([this, handle](const QByteArray &data) {
+            keys_ += data;
+            handle(decode());
+        });
+    }
+
+private:
+    QTimer escape_;
+    QByteArray keys_;
+    bool pasting_ = false;
+
+    QByteArrayList decode()
+    {
+        escape_.stop();
+        QByteArrayList result;
+        while (!keys_.isEmpty()) {
+            qsizetype length = 1;
+            if (keys_.startsWith("\033[M")) {
+                length = 6; // Legacy mouse reports have three binary payload bytes.
+            } else if (keys_.startsWith("\033[") || keys_.startsWith("\033O")) {
+                length = 2;
+                while (length < keys_.size() && keys_[length] < '@')
+                    ++length;
+                ++length;
+                if (keys_[1] == 'O')
+                    keys_[1] = '[';
+            }
+            // Escape is also the first byte of cursor and function keys.
+            if (keys_ == "\033" || length > keys_.size()) {
+                escape_.start(45);
+                break;
+            }
+            auto shortcut = keys_.left(length);
+            keys_.remove(0, length);
+            if (shortcut == "\033[200~" || shortcut == "\033[201~") {
+                pasting_ = shortcut == "\033[200~";
+                continue;
+            }
+            if (pasting_)
+                continue;
+            result << shortcut;
+        }
+        return result;
+    }
+};
+
 class Workshop {
 public:
-    Workshop(const QString &mode, const QString &number)
-        : advance_(mode == "watch" && number.isEmpty()), once_(mode == "watch" && !number.isEmpty())
+    Workshop(Course course, const QString &mode, const QString &number)
+        : ui_{std::move(course)}, advance_(mode == "watch" && number.isEmpty()),
+          once_(mode == "watch" && !number.isEmpty())
     {
-        ui_.lessons = course();
         const int next = unfinished();
         int selected = next == count() ? 0 : next;
         if (!number.isEmpty()) {
             bool ok = false;
             const int requested = number.toInt(&ok);
-            if (!ok || requested < 1 || requested > count())
-                throw std::runtime_error("Choose a lesson from 01 to 15.");
+            if (!ok || requested < 1 || requested > count()) {
+                const auto last = ui_.course.lessons.back().id();
+                throw std::runtime_error(("Choose a lesson from 01 to " + last + ".").toStdString());
+            }
             selected = requested - 1;
         }
 
@@ -77,10 +139,10 @@ public:
         QObject::connect(&preview_, &QProcess::finished, [this](int code, QProcess::ExitStatus status) {
             const auto shortcut = std::exchange(ui_.preview_key, {});
             ui_.output = plain_text(preview_log_ + preview_.readAll());
+            const bool console = shortcut == "r" || shortcut == "s" ? ui_.active().console : !ui_.output.isEmpty();
             if (ui_.output.isEmpty())
                 ui_.output = "Preview closed.";
-            if ((ui_.current < 2 && (shortcut == "r" || shortcut == "s"))
-                || code || status != QProcess::NormalExit)
+            if (console || code || status != QProcess::NormalExit)
                 page(Page::output);
             if (code || status != QProcess::NormalExit)
                 message("Run failed", diagnosis(ui_.output), Tone::red);
@@ -101,16 +163,8 @@ public:
                 open(unfinished());
             }
         });
-        terminal_.on_input([this](const QByteArray &data) {
-            keys_ += data;
-            input();
-            draw();
-        });
-        escape_.setSingleShot(true);
-        QObject::connect(&escape_, &QTimer::timeout, [this] {
-            if (keys_ == "\033" && !pasting_)
-                key(keys_);
-            keys_.clear();
+        shortcuts_.listen(terminal_, [this](const QByteArrayList &keys) {
+            input(keys);
             draw();
         });
         QObject::connect(&clock_, &QTimer::timeout, [this] { tick(); });
@@ -118,7 +172,7 @@ public:
 
         ui_.watching = mode == "tui" || mode == "watch";
         open(selected);
-        if (mode == "list" || (number.isEmpty() && next == count()))
+        if (mode == "lessons" || (number.isEmpty() && next == count()))
             ui_.cursor = selected;
         if (mode == "hint")
             page(Page::hints);
@@ -128,9 +182,8 @@ public:
 private:
     Screen ui_;
     Terminal terminal_;
-    QTimer clock_, debounce_, advance_timer_, escape_;
-    QByteArray keys_;
-    bool pasting_ = false;
+    QTimer clock_, debounce_, advance_timer_;
+    Shortcuts shortcuts_;
     Job job_, preview_;
     QString action_;
     QByteArray preview_log_;
@@ -140,17 +193,18 @@ private:
     Sources sources_;
     int ticks_ = 0;
 
-    int count() const { return int(ui_.lessons.size()); }
+    int count() const { return int(ui_.course.lessons.size()); }
 
     void refresh_progress()
     {
-        for (auto &item : ui_.lessons)
+        for (auto &item : ui_.course.lessons)
             item.passed = passed(item);
     }
 
     int unfinished() const
     {
-        return int(std::ranges::find(ui_.lessons, false, &Lesson::passed) - ui_.lessons.begin());
+        const auto &lessons = ui_.course.lessons;
+        return int(std::ranges::find(lessons, false, &Lesson::passed) - lessons.begin());
     }
 
     void draw()
@@ -243,7 +297,7 @@ private:
             return;
         sources_ = std::move(files);
         advance_timer_.stop();
-        ui_.lessons[ui_.current].passed = false;
+        ui_.course.lessons[ui_.current].passed = false;
         if (ui_.page == Page::diff)
             page(Page::diff);
         if (ui_.watching) {
@@ -255,6 +309,10 @@ private:
 
     void check(const QString &command = "check")
     {
+        if (command == "lint" && !ui_.active().lint) {
+            message("Unavailable", "This lesson has no static checks.", Tone::yellow);
+            return;
+        }
         if (command == "lint" && (debounce_.isActive() || job_.state() != QProcess::NotRunning)) {
             message("Checking", "Press v again after the check finishes.", Tone::yellow);
             return;
@@ -271,21 +329,21 @@ private:
             ui_.scroll = 0;
         if (command == "check")
             ui_.watching = true;
-        ui_.output = QString("Running %1 %2 %3 …").arg(launcher, command, ui_.active().id());
+        ui_.output = QString("Running %1 %2 %3 …").arg(ui_.course.launcher(), command, ui_.active().id());
         message(command == "lint" ? "Linting" : "Checking", ui_.output, Tone::cyan);
-        job_.start(QCoreApplication::applicationFilePath(), {command, ui_.active().id()});
+        job_.start(QCoreApplication::applicationFilePath(), ui_.course.arguments() << command << ui_.active().id());
         draw();
     }
 
     void checked(bool success)
     {
-        ui_.output = plain_text(job_.readAll());
+        ui_.output = plain_text(job_.readAll()).replace(QDir::currentPath() + "/", "");
         if (ui_.page == Page::output)
             ui_.scroll = 0;
         refresh_progress();
         if (action_ == "lint") {
             page(Page::output);
-            message(success ? "Lint passed" : "Lint diagnostics", success ? "No warnings." : diagnosis(ui_.output),
+            message(success ? "Lint passed" : "Lint diagnostics", success ? "See Output for details." : diagnosis(ui_.output),
                     success ? Tone::green : Tone::yellow);
         } else if (!success) {
             message("Needs work", diagnosis(ui_.output), Tone::yellow);
@@ -302,7 +360,7 @@ private:
         draw();
     }
 
-    void run(const QByteArray &shortcut)
+    void run(const QByteArray &shortcut, const QString &command, const QString &target)
     {
         if (job_.state() != QProcess::NotRunning || debounce_.isActive()) {
             message("Checking", "Wait for the current check, then try again.", Tone::yellow);
@@ -316,23 +374,16 @@ private:
             return;
         }
         preview_log_.clear();
-        ui_.output = "Launching " + ui_.active().name + "…";
+        ui_.output = "Launching " + target + "…";
         positions_[int(Page::output)] = 0;
         ui_.preview_key = shortcut;
-        const bool demo = shortcut == "m" || shortcut == "b";
-        const QString kind = shortcut == "m" ? "observatory" : shortcut == "b" ? "bindings" :
-                             shortcut == "s" ? "solution" : "run";
-        preview_.start(QCoreApplication::applicationFilePath(), demo ? QStringList{"demo", kind} : QStringList{kind, ui_.active().id()});
-        message(kind == "solution" ? "Reference" : "Running", "Press the same key again to stop.", Tone::violet);
+        preview_.start(QCoreApplication::applicationFilePath(), ui_.course.arguments() << command << target);
+        message(command == "solution" ? "Reference" : "Running", "Press the same key again to stop.", Tone::violet);
     }
 
     void edit(int index)
     {
-        const auto &item = ui_.active();
-        QStringList files;
-        for (int i = 0; i < item.files.size(); ++i)
-            if (index < 0 || index == i)
-                files << QDir::toNativeSeparators(item.folder() + "/" + item.files[i]);
+        const auto files = ui_.active().edit_paths(index);
         terminal_.suspend();
         const bool ok = launch_editor(files);
         terminal_.resume();
@@ -409,8 +460,11 @@ private:
             check();
         } else if (key == "e") {
             edit(index);
-        } else if (key == "r" || key == "s" || key == "m" || key == "b") {
-            run(key);
+        } else if (key == "r" || key == "s") {
+            run(key, key == "s" ? "solution" : "run", ui_.active().id());
+        } else if (const auto demo = std::ranges::find(ui_.course.demos, key, &Demo::key);
+                   demo != ui_.course.demos.end()) {
+            run(key, "demo", demo->name);
         } else if (key == "v") {
             check("lint");
         } else if (key == "x") {
@@ -451,35 +505,10 @@ private:
         return {};
     }
 
-    void input()
+    void input(const QByteArrayList &keys)
     {
-        escape_.stop();
         bool changed = false;
-        while (!keys_.isEmpty()) {
-            qsizetype length = 1;
-            if (keys_.startsWith("\033[M")) {
-                length = 6; // Legacy mouse reports have three binary payload bytes.
-            } else if (keys_.startsWith("\033[") || keys_.startsWith("\033O")) {
-                length = 2;
-                while (length < keys_.size() && keys_[length] < '@')
-                    ++length;
-                ++length;
-                if (keys_[1] == 'O')
-                    keys_[1] = '[';
-            }
-            // Escape is also the first byte of cursor and function keys.
-            if (keys_ == "\033" || length > keys_.size()) {
-                escape_.start(45);
-                return;
-            }
-            auto shortcut = keys_.left(length);
-            keys_.remove(0, length);
-            if (shortcut == "\033[200~" || shortcut == "\033[201~") {
-                pasting_ = shortcut == "\033[200~";
-                continue;
-            }
-            if (pasting_)
-                continue;
+        for (auto shortcut : keys) {
             int index = -1;
             if (shortcut.startsWith("\033[<") || shortcut.startsWith("\033[M")) {
                 const auto event = mouse_event(shortcut);
@@ -497,18 +526,68 @@ private:
                 continue;
             key(shortcut, index);
             // Never dispatch typeahead after quitting or opening a confirmation.
-            if (shortcut == "q" || ui_.confirm_reset || shortcut == "e") {
-                keys_.clear();
+            if (shortcut == "q" || ui_.confirm_reset || shortcut == "e")
                 return;
-            }
         }
     }
 };
 
 } // namespace
 
-int run_workshop(const QString &mode, const QString &number)
+int pick_workshop(const std::vector<Course> &courses)
 {
-    Workshop workshop(mode, number);
+    if (courses.empty())
+        return -1;
+
+    QEventLoop loop;
+    Picker picker{courses};
+    QSize viewport;
+    Shortcuts shortcuts;
+    Terminal terminal;
+    const auto draw = [&] {
+        viewport = terminal.size();
+        terminal.present(picker.render(viewport));
+    };
+
+    shortcuts.listen(terminal, [&](const QByteArrayList &keys) {
+        for (const auto &key : keys) {
+            if (key == "q" || key == "\033")
+                return loop.exit(-1);
+            if (!Screen::fits(viewport) || viewport != terminal.size())
+                continue;
+            if (key == "\r" || key == "\n")
+                return loop.exit(picker.cursor);
+
+            int delta = 0;
+            if (key == "j" || key == "\033[B") delta = 1;
+            if (key == "k" || key == "\033[A") delta = -1;
+            if (const auto event = mouse_event(key)) {
+                if (event->kind == MouseEvent::Kind::click) {
+                    for (const auto &control : picker.controls)
+                        if (control.area.contains(event->position))
+                            return loop.exit(control.index);
+                } else {
+                    delta = event->kind == MouseEvent::Kind::up ? -1 : 1;
+                }
+            }
+            picker.cursor = std::clamp(picker.cursor + delta, 0, int(courses.size()) - 1);
+        }
+        draw();
+    });
+    QTimer clock;
+    QObject::connect(&clock, &QTimer::timeout, [&] {
+        if (terminal.stop_requested())
+            loop.exit(-1);
+        else if (viewport != terminal.size())
+            draw();
+    });
+    clock.start(100);
+    draw();
+    return loop.exec();
+}
+
+int run_workshop(Course course, const QString &mode, const QString &number)
+{
+    Workshop workshop(std::move(course), mode, number);
     return QCoreApplication::exec();
 }

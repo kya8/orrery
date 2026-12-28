@@ -10,6 +10,8 @@
 enum class Page { lesson, task, hints, output, diff, help };
 
 struct Screen {
+    Course course;
+
     // Rebuilt with each frame so the active controls match the visible cells.
     struct Control {
         QRect area;
@@ -19,7 +21,6 @@ struct Screen {
     std::vector<Control> controls;
     QRect scrollable_sidebar;
     int sidebar_scroll = -1; // Center on the active lesson until scrolled.
-    std::vector<Lesson> lessons;
     int current = 0;
     int cursor = -1; // A separate selection while browsing the course.
     Page page = Page::lesson;
@@ -36,6 +37,14 @@ struct Screen {
 
     bool browsing() const { return cursor >= 0; }
     static bool fits(QSize size) { return size.width() >= 44 && size.height() >= 11; }
-    const Lesson &active() const { return lessons[current]; }
+    const Lesson &active() const { return course.lessons[current]; }
+    QStringList render(QSize size);
+};
+
+struct Picker {
+    const std::vector<Course> &courses;
+    int cursor = 0;
+    std::vector<Screen::Control> controls;
+
     QStringList render(QSize size);
 };

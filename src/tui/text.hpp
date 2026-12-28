@@ -19,3 +19,8 @@ struct Line {
 };
 
 int cell_width(QStringView text);
+
+inline bool is_error(QStringView line)
+{
+    return line.contains(u"error:", Qt::CaseInsensitive) || line.contains(u"error ", Qt::CaseInsensitive);
+}

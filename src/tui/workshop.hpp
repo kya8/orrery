@@ -2,4 +2,9 @@
 
 #include <QString>
 
-int run_workshop(const QString &mode, const QString &number);
+#include <vector>
+
+struct Course;
+
+int pick_workshop(const std::vector<Course> &courses);
+int run_workshop(Course course, const QString &mode, const QString &number);
