@@ -39,7 +39,7 @@ else()
     target_sources(orrery PRIVATE src/tui/terminal_unix.cpp)
 endif()
 
-add_executable(qt-runner runners/qt/main.cpp)
+add_executable(qt-runner runners/qt/main.cpp runners/qt/diagnostics.cpp)
 target_link_libraries(qt-runner PRIVATE Qt6::Core)
 add_dependencies(orrery qt-runner)
 
