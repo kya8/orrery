@@ -35,6 +35,7 @@ reload after each edit. You don't need a web server or Qt Quick.
 9. [Handle every state](exercises/09-states/lesson.md) with a tagged union.
 10. [Run scripts with Node and Bun](exercises/10-tooling/lesson.md).
 11. [Run the night shift](exercises/11-capstone/lesson.md) on a deadline.
+12. [Predict the camera log](exercises/event-order/lesson.md) before running.
 
 Try [Night shift](demos/night-shift/README.md) before the first lesson
 and [Pulses](demos/pulses/README.md) after the third.

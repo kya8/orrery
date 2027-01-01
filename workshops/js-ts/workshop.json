@@ -160,6 +160,19 @@
       "console": true,
       "failure": "Await every frame in queue order, including an exact fit.",
       "wrong_failure": "Stop before starting a frame that would exceed the budget."
+    },
+    {
+      "id": "event-order",
+      "name": "event-order",
+      "chapter": "V    After the shift",
+      "activity": "predict",
+      "objective": "Explain how awaiting an already fulfilled promise changes the order of a camera log.",
+      "introduces": ["microtasks"],
+      "reinforces": ["promises", "event-loop"],
+      "completion": "confirm",
+      "files": [],
+      "shared": ["camera/trace.mjs"],
+      "console": true
     }
   ]
 }

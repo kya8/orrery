@@ -106,3 +106,11 @@ Pair an exact fit with a pause inside a job where a later frame would fit.
 An empty queue and a nonempty queue with zero time need different reports.
 Finally, inject a camera failure and count calls to detect a retry or a
 silently skipped frame.
+
+## event-order
+
+Revisit the scheduler with a prediction exercise. Ask learners to trace
+two functions through an already fulfilled promise. They should explain
+why a report can precede the close even with an instant camera. The check
+keeps both traces reproducible. Learners assess their own explanations
+against the output before confirming completion.
