@@ -39,7 +39,8 @@ the zero flag (ZF) is 1. A `jbe` takes the jump in either case.
 In `x86_64.s`, compare duration in RDI with budget in RSI. Both are
 64-bit unsigned tick counts. Return exactly 1 in RAX if the duration fits,
 including an exact fit. Return 0 otherwise. Use `cmp` and a conditional
-jump to choose the result. Each path must reach a `ret`.
+jump to choose the result. Each path must reach a `ret`. The check
+looks for both paths through the same jump across the examples.
 
 Run `./orrery asm check 05`. Read the disassembly with
 `./orrery asm lint 05`. For a duration one tick below the budget,

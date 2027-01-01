@@ -63,6 +63,7 @@ def exercise(source, examples, action):
     if not cases or not 0 < len(inputs) <= len(target.args.split()):
         raise ValueError("Provide input names and at least one example in cases.json.")
     signed = examples.get("signed", False)
+    jump_targets = {} if checking and examples.get("require_cmp_jump") else None
     for index, case in enumerate(cases):
         args = case["args"]
         writable = "expect_bytes" in case
@@ -83,7 +84,8 @@ def exercise(source, examples, action):
                 print(f"  {reg}  {name}={value}")
         try:
             result, data = execute(target, code, listing, args, writable=writable, trace=trace,
-                                   require_call=checking and examples.get("require_call", False))
+                                   require_call=checking and examples.get("require_call", False),
+                                   jump_targets=jump_targets)
         except ValueError as error:
             raise ValueError(f"{error}\n  {call}") from error
         expected = case["expect"]
@@ -98,6 +100,8 @@ def exercise(source, examples, action):
             if writable:
                 want += f", bytes={case['expect_bytes']}"
             raise ValueError(f"{case['message']}\n  {line}\n  {want}")
+    if jump_targets is not None and not any(len(targets) > 1 for targets in jump_targets.values()):
+        raise ValueError("Use cmp and a conditional jump that follows both paths across the examples.")
     if checking:
         print(f"{len(cases)} calls passed.")
 

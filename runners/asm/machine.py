@@ -78,7 +78,7 @@ def print_trace(steps):
         print("  ...")
 
 
-def execute(target, code, listing, args, *, writable, trace, require_call):
+def execute(target, code, listing, args, *, writable, trace, require_call, jump_targets=None):
     cpu = uc.Uc(*target.emulator)
     regs = target.regs
     cpu.mem_map(CODE, PAGE, uc.UC_PROT_READ | uc.UC_PROT_EXEC)
@@ -127,12 +127,22 @@ def execute(target, code, listing, args, *, writable, trace, require_call):
 
     steps = []
     called = False
+    compared = False
+    pending_jump = None
 
     def before_step(cpu, address, size, user_data):
-        nonlocal called
+        nonlocal called, compared, pending_jump
         if address not in listing:
             raise ValueError("Ran past the code. Return with ret on every path.")
         instruction = listing[address][1]
+        if jump_targets is not None:
+            # Record the next instruction actually executed on each path.
+            if pending_jump is not None:
+                jump_targets.setdefault(pending_jump, set()).add(address)
+            if instruction.startswith("cmp "):
+                compared = True
+            conditional = instruction.startswith(("ja ", "jae ", "jb ", "jbe ", "je ", "jne "))
+            pending_jump = address if compared and conditional else None
         if instruction.startswith("call "):
             if cpu.reg_read(regs[target.sp]) % 16:
                 raise ValueError("Align rsp to 16 bytes before call.")

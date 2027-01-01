@@ -102,7 +102,11 @@
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Accept a duration below the budget.",
-      "wrong_failure": "Accept an exact fit too."
+      "wrong_failure": "Accept an exact fit too.",
+      "variants": [
+        {"name": "branchless", "failure": "Use cmp and a conditional jump that follows both paths across the examples."},
+        {"name": "reversed"}
+      ]
     },
     {
       "id": "signed",
