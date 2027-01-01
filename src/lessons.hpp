@@ -71,6 +71,7 @@ struct Course {
     QStringList prerequisites;
     QStringList objectives;
     QStringList requirements;
+    int runner_protocol = 1;
     std::vector<RunnerSpec> runners;
     QString runner_name;
     std::vector<Lesson> lessons;

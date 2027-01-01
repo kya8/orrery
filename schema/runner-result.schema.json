@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orrery runner result, protocol 2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "status", "summary", "diagnostics", "output"],
+  "properties": {
+    "protocol": {"const": 2},
+    "status": {"enum": ["passed", "failed", "error"]},
+    "summary": {"$ref": "#/$defs/text"},
+    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
+    "output": {"type": "string"},
+    "actions": {
+      "type": "array", "uniqueItems": true,
+      "items": {"enum": ["check", "lint", "run", "check-demo", "demo"]}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "position": {"type": "integer", "minimum": 1},
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "message"],
+      "properties": {
+        "severity": {"enum": ["info", "warning", "error"]},
+        "message": {"$ref": "#/$defs/text"},
+        "code": {"$ref": "#/$defs/text"},
+        "file": {"$ref": "#/$defs/text"},
+        "line": {"$ref": "#/$defs/position"},
+        "column": {"$ref": "#/$defs/position"},
+        "hint": {"$ref": "#/$defs/text"},
+        "expected": {"type": "string"},
+        "actual": {"type": "string"}
+      }
+    }
+  }
+}

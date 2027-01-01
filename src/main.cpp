@@ -6,6 +6,7 @@
 
 #include <QCoreApplication>
 #include <QEventLoop>
+#include <QJsonDocument>
 #include <QTextStream>
 #include <QTimer>
 
@@ -31,6 +32,7 @@ Usage: orrery [options] [workshop] [command] [argument]
   orrery js-ts -r bun     Choose a runner explicitly
 
 Commands
+  doctor                  Check setup for the chosen workshop or all workshops
   lessons                 List lessons, guides, demos and progress
   docs [name]             Browse guides or read one by name
   show [id]               Read a lesson and see which files to edit
@@ -52,6 +54,8 @@ Commands
 
 Options
   -r, --runner NAME       Override ORRERY_RUNNER and automatic discovery
+      --json              Report doctor, check, complete, lint, review,
+                          verify or validate as one JSON object
       --plain             Use the text interface instead of the TUI
   -h, --help              Show this help
   -V, --version           Print the version
@@ -68,44 +72,64 @@ void print(const QString &text, FILE *stream = stdout)
     output << text << Qt::flush;
 }
 
-int usage(const QString &error)
+int report(Result result, bool json, const QString &action = {}, const Course *course = nullptr)
 {
-    print(error + "\n", stderr);
-    return 2;
+    if (json) {
+        if (!action.isEmpty())
+            result.context["action"] = action;
+        if (course) {
+            result.context["workshop"] = course->name;
+            if (!course->runner_name.isEmpty())
+                result.context["runner"] = course->runner_name;
+        }
+        print(QString::fromUtf8(QJsonDocument(result.json()).toJson(QJsonDocument::Compact)) + "\n");
+    } else {
+        const bool raw = !result.ok() || action == "lint" || action == "doctor";
+        auto text = result.text(raw);
+        if (!text.endsWith('\n'))
+            text += '\n';
+        print(text, result.status == Status::error ? stderr : stdout);
+    }
+    return result.exit_code();
 }
 
-bool check(const Course &course, Runner &runner, const Lesson &item, bool confirm = false)
+int live_status(const Result &result)
 {
-    if (const auto changed = changed_support(item); !changed.empty()) {
-        print("Support files differ. Run " + course.launcher() + " refresh " + item.id
-              + " to back up and update " + changed.join(", ") + ".\n");
-        return false;
-    }
+    // Live programs already streamed their output. Surface launch errors too.
+    return result.status == Status::error ? report(result, false) : result.exit_code();
+}
+
+Result check(const Course &course, Runner &runner, const Lesson &item, bool confirm = false)
+{
+    if (const auto changed = changed_support(item); !changed.empty())
+        return Result::problem("Support files differ. Run " + course.launcher() + " refresh " + item.id
+                               + " to back up and update " + changed.join(", ") + ".", "workshop.stale");
+
     const auto digest = fingerprint(item);
-    print("\nChecking " + item.name + " ...\n");
-    if (runner.lesson(item, "check") == 0) {
-        if (digest != fingerprint(item)) {
-            print("Files changed during the check. Run it again.\n");
-            return false;
-        }
-        if (item.confirm && !confirm && !passed(item)) {
-            print("Example works. When ready, run " + course.launcher() + " complete " + item.id + ".\n");
-            return false;
-        }
-        if (!item.confirm && item.failure.isEmpty()
-            && std::ranges::all_of(item.files, [&](const auto &file) {
-                return contents(item.folder() + "/" + file) == contents(item.source + "/" + file);
-            })) {
-            print("The example works. Try the task and save your changes before checking again.\n");
-            return false;
-        }
-        record_progress(item, digest);
-        print("Passed  ·  " + item.name + "\n");
-        return true;
+    auto result = runner.lesson(item, "check");
+    if (result.status == Status::error)
+        return result;
+    if (digest != fingerprint(item))
+        return Result::problem("Files changed during the check. Run it again.", "workshop.changed");
+    if (!result.ok()) {
+        clear_progress(item);
+        result.context["hint_command"] = course.launcher() + " hint " + item.id;
+        return result;
     }
-    clear_progress(item);
-    print(QString("Keep going  ·  %1 hint %2\n").arg(course.launcher(), item.number));
-    return false;
+
+    if (item.confirm && !confirm && !passed(item))
+        return Result::problem("Example works. When ready, run " + course.launcher() + " complete "
+                               + item.id + ".", "activity.confirm", Status::failed);
+    if (!item.confirm && item.failure.isEmpty()
+        && std::ranges::all_of(item.files, [&](const auto &file) {
+            return contents(item.folder() + "/" + file) == contents(item.source + "/" + file);
+        }))
+        return Result::problem("The example works. Try the task and save your changes before checking again.",
+                               "activity.unchanged", Status::failed);
+
+    record_progress(item, digest);
+    result.summary = "Passed  ·  " + item.name;
+    return result;
 }
 
 void list_docs(const Course &course)
@@ -214,7 +238,7 @@ int list_workshops()
     bool failed = false;
     const auto courses = discover(failed);
     if (courses.empty())
-        return usage("No workshops found in workshops/.");
+        usage_error("No workshops found in workshops/.");
 
     qsizetype name_width = 8, title_width = 5;
     for (const auto &course : courses) {
@@ -236,28 +260,79 @@ int list_workshops()
     return failed ? 1 : 0;
 }
 
-int check_all(const Course &course, Runner &runner, const QString &command)
-{
-    int status = 0;
-    if (command == "check") {
-        for (const auto &item : course.lessons) {
-            stage(item);
-            if (!check(course, runner, item))
-                status = 1;
-        }
-        list_lessons(course);
-        return status;
+// Batch commands stream progress in a terminal and return a single nested
+// result for tools. An installation error outranks a failed exercise.
+class Batch {
+public:
+    Batch(QString action, bool json) : action_(std::move(action)), json_(json) {}
+
+    void add(const Result &result)
+    {
+        status_ = std::max(status_, result.status);
+        if (json_)
+            results_.append(result.json());
+        else
+            report(result, false, action_);
     }
 
-    for (const auto &item : course.lessons)
-        if (!runner.verify(item, command == "validate"))
-            status = 1;
-    for (const auto &demo : course.demos) {
-        print("Checking demo " + demo.name + " ...\n");
-        if (runner.demo(demo, true))
-            status = 1;
+    int finish(const Course *course = nullptr) const
+    {
+        if (!json_)
+            return int(status_);
+        Result result{status_, status_ == Status::passed ? "All checks passed." : "Some checks did not pass."};
+        result.context["results"] = results_;
+        return report(result, true, action_, course);
     }
-    return status;
+
+private:
+    QString action_;
+    bool json_;
+    Status status_ = Status::passed;
+    QJsonArray results_;
+};
+
+int doctor_all(bool json)
+{
+    const auto names = workshops();
+    if (names.empty())
+        usage_error("No workshops found in workshops/.");
+    Batch checks("doctor", json);
+    for (const auto &name : names) {
+        try {
+            checks.add(Runner::doctor(load_course(name), {}));
+        } catch (const std::exception &error) {
+            auto result = Result::problem(name + ": " + QString::fromUtf8(error.what()), "workshop.invalid");
+            result.context["workshop"] = name;
+            checks.add(result);
+        }
+    }
+    return checks.finish();
+}
+
+int check_all(const Course &course, Runner &runner, const QString &command, bool json)
+{
+    Batch checks(command, json);
+    for (const auto &item : course.lessons) {
+        if (command == "check") {
+            stage(item);
+            auto result = check(course, runner, item);
+            result.context["lesson"] = item.id;
+            checks.add(result);
+        } else {
+            checks.add(runner.verify(item, command == "validate"));
+        }
+    }
+    if (command == "check") {
+        if (!json)
+            list_lessons(course);
+    } else {
+        for (const auto &demo : course.demos) {
+            auto result = runner.demo(demo, true);
+            result.summary = "Demo " + demo.name + "  ·  " + result.summary;
+            checks.add(result);
+        }
+    }
+    return checks.finish(&course);
 }
 
 int watch(const Course &course, Runner &runner, std::vector<Lesson>::const_iterator it, bool once)
@@ -271,7 +346,7 @@ int watch(const Course &course, Runner &runner, std::vector<Lesson>::const_itera
             return 0;
         while (true) {
             const auto before = snapshot(*it);
-            if (check(course, runner, *it))
+            if (!report(check(course, runner, *it), false, "check"))
                 break;
             if (!wait_for_edit(*it, before, course))
                 return 0;
@@ -283,20 +358,24 @@ int watch(const Course &course, Runner &runner, std::vector<Lesson>::const_itera
     return 0;
 }
 
-int execute(Course course, const QString &requested, const Action &action, bool interactive)
+int execute(Course course, const QString &requested, const Action &action, bool interactive, bool json)
 {
     const auto &[command, index, all] = action;
     const auto &lessons = course.lessons;
     const bool verify = command == "verify" || command == "validate";
     if (command == "review" || command == "validate") {
         review_course(course);
-        print("Workshop review passed  ·  " + course.name + "\n");
         if (command == "review")
-            return 0;
+            return report({Status::passed, "Workshop review passed  ·  " + course.name}, json, command, &course);
+        if (!json)
+            print("Workshop review passed  ·  " + course.name + "\n");
     }
     if (!requested.isEmpty() && !course.runner_names().contains(requested))
-        return usage("Unknown runner '" + requested + "' for " + course.name
+        usage_error("Unknown runner '" + requested + "' for " + course.name
                      + ". Choose " + course.runner_names().join(" or ") + ".");
+
+    if (command == "doctor")
+        return report(Runner::doctor(course, requested), json, command, &course);
 
     // Keep reading and file management available even before runtime setup.
     if (command == "docs") {
@@ -327,8 +406,8 @@ int execute(Course course, const QString &requested, const Action &action, bool 
     if (command != "demo" && !all) {
         it = index < 0 ? std::ranges::find(lessons, false, &Lesson::passed) : lessons.begin() + index;
         if (it == lessons.end() && !(interactive && command == "watch")) {
-            print("All lessons passed. Revisit a lesson by number.\n");
-            return 0;
+            return report({Status::passed, "All lessons passed. Revisit a lesson by number."},
+                          json, command, &course);
         }
         if (index < 0 && it != lessons.end())
             require_available(*it, command);
@@ -362,34 +441,42 @@ int execute(Course course, const QString &requested, const Action &action, bool 
     }
 
     Runner runner(course, requested);
+    if (!runner.readiness().ok())
+        return report(runner.readiness(), json, command, &course);
     if (interactive && (command == "watch" || command == "tui"))
         return run_workshop(std::move(course), command, index);
     if (command == "demo")
-        return runner.demo(course.demos[index]);
+        return live_status(runner.demo(course.demos[index]));
     if (all)
-        return check_all(course, runner, command);
+        return check_all(course, runner, command, json);
     if (command == "watch")
         return watch(course, runner, it, index >= 0);
 
     const auto &item = *it;
     if (verify)
-        return runner.verify(item, command == "validate") ? 0 : 1;
+        return report(runner.verify(item, command == "validate"), json, command, &course);
     if (command == "solution")
-        return runner.lesson(item, "run", "solution");
+        return live_status(runner.lesson(item, "run", "solution"));
 
     stage(item);
-    if (command == "check" || command == "complete")
-        return check(course, runner, item, command == "complete") ? 0 : 1;
-    return runner.lesson(item, command);
+    if (command == "run")
+        return live_status(runner.lesson(item, "run"));
+    auto result = command == "lint" ? runner.lesson(item, command)
+                                    : check(course, runner, item, command == "complete");
+    result.context["lesson"] = item.id;
+    return report(result, json, command, &course);
 }
 
-int dispatch(const QStringList &arguments)
+int dispatch(const QStringList &arguments, bool json)
 {
     QCommandLineParser parser;
     configure_parser(parser);
     if (!parser.parse(arguments))
-        return usage(parser.errorText() + " Try 'orrery --help'.");
+        usage_error(parser.errorText() + " Try 'orrery --help'.");
     auto args = parser.positionalArguments();
+    if (json && (parser.isSet("help") || parser.isSet("version") || args.value(0) == "help"
+                 || args.value(0) == "workshops"))
+        usage_error("--json is only available for diagnostic commands.");
     if (parser.isSet("help") || args.value(0) == "help") {
         print(help);
         return 0;
@@ -398,28 +485,39 @@ int dispatch(const QStringList &arguments)
         print("Orrery " ORRERY_VERSION "\n");
         return 0;
     }
-    if (args.value(0) == "workshops")
-        return args.size() == 1 ? list_workshops() : usage("Usage: orrery workshops");
+    if (args.value(0) == "workshops") {
+        if (args.size() != 1)
+            usage_error("Usage: orrery workshops");
+        return list_workshops();
+    }
 
-    const bool interactive = !parser.isSet("plain") && Terminal::interactive();
+    const bool interactive = !json && !parser.isSet("plain") && Terminal::interactive();
     QString name = qEnvironmentVariable("ORRERY_WORKSHOP");
     if (!args.empty() && workshop_argument(args.first()))
         name = args.takeFirst();
 
     const auto requested = parser.isSet("runner") ? parser.value("runner") : qEnvironmentVariable("ORRERY_RUNNER");
     if (parser.isSet("runner") && requested.isEmpty())
-        return usage("Specify a runner with --runner NAME.");
+        usage_error("Specify a runner with --runner NAME.");
+
+    if (json)
+        require_json_command(args.value(0));
 
     Course course;
     if (name.isEmpty()) {
+        if (args == QStringList{"doctor"}) {
+            if (!requested.isEmpty())
+                usage_error("Choose a workshop when specifying a runner for doctor.");
+            return doctor_all(json);
+        }
         if (!args.empty())
-            return usage("Choose a workshop on the command line or set ORRERY_WORKSHOP. Try 'orrery workshops'.");
+            usage_error("Choose a workshop on the command line or set ORRERY_WORKSHOP. Try 'orrery workshops'.");
         if (!interactive)
             return list_workshops();
         bool failed = false;
         auto courses = discover(failed);
         if (courses.empty())
-            return usage("No workshops found in workshops/.");
+            usage_error("No workshops found in workshops/.");
         const auto picked = pick_workshop(courses);
         if (picked.index < 0)
             return 0;
@@ -431,7 +529,7 @@ int dispatch(const QStringList &arguments)
     }
 
     const auto action = parse_action(course, args, interactive);
-    return execute(std::move(course), requested, action, interactive);
+    return execute(std::move(course), requested, action, interactive, json);
 }
 
 } // namespace
@@ -440,12 +538,12 @@ int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
     std::setlocale(LC_CTYPE, "");
+    const bool json = app.arguments().contains("--json");
     try {
-        return dispatch(app.arguments());
+        return dispatch(app.arguments(), json);
     } catch (const std::invalid_argument &error) {
-        return usage(QString::fromUtf8(error.what()));
+        return report(Result::problem(QString::fromUtf8(error.what()), "cli.usage"), json);
     } catch (const std::exception &error) {
-        print(QString::fromUtf8(error.what()) + "\n", stderr);
-        return 1;
+        return report(Result::problem(QString::fromUtf8(error.what()), "orrery.error"), json);
     }
 }

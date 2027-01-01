@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/workshop.schema.json",
   "schema_version": 1,
-  "runner_protocol": 1,
+  "runner_protocol": 2,
   "title": "QML Workshop",
   "audience": "C++ programmers building their first Qt Quick interface and connecting it to C++ objects.",
   "prerequisites": [

@@ -197,6 +197,7 @@ Course load_course(const QString &name)
     require(document.isObject(), path + " must contain a JSON object.");
     const auto config = document.object();
     validate_manifest(config, path);
+    result.runner_protocol = config["runner_protocol"].toInt();
     result.title = config["title"].toString();
     result.audience = config["audience"].toString();
     result.prerequisites = strings(config, "prerequisites");

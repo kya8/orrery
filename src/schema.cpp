@@ -31,6 +31,8 @@ QString mismatch(const QJsonObject &definitions, const QJsonValue &rule,
     if ((type == "object" && !value.isObject()) || (type == "array" && !value.isArray())
         || (type == "string" && !value.isString()) || (type == "boolean" && !value.isBool()))
         return path + " must have type " + type + ".";
+    if (type == "integer" && (!value.isDouble() || value.toInt() < spec["minimum"].toInt()))
+        return path + " must be a positive integer.";
     if (spec.contains("pattern")) {
         const auto pattern = spec["pattern"].toString();
         if (!QRegularExpression(pattern).match(value.toString()).hasMatch())
@@ -100,4 +102,12 @@ void validate_manifest(const QJsonObject &manifest, const QString &path)
     const auto error = mismatch(schema["$defs"].toObject(), schema, manifest, path);
     if (!error.isEmpty())
         throw std::runtime_error(error.toStdString());
+}
+
+QString runner_result_error(const QJsonObject &result)
+{
+    static const auto schema = QJsonDocument::fromJson(contents(":/schema/runner-result.schema.json")).object();
+    if (schema.isEmpty())
+        throw std::runtime_error("Invalid built-in runner result schema.");
+    return mismatch(schema["$defs"].toObject(), schema, result, "Runner result");
 }

@@ -180,6 +180,8 @@ void review_command(const Course &course, const QString &path, const QString &ex
     if (!args.empty() && args.last() == "NN")
         args.last() = "01";
     try {
+        if (parser.isSet("json"))
+            require_json_command(args.value(0));
         parse_action(course, args, false);
     } catch (const std::invalid_argument &error) {
         fail(where, QString::fromUtf8(error.what()));

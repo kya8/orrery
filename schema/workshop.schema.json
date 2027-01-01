@@ -10,7 +10,7 @@
   "properties": {
     "$schema": {"$ref": "#/$defs/text"},
     "schema_version": {"const": 1},
-    "runner_protocol": {"const": 1},
+    "runner_protocol": {"enum": [1, 2]},
     "title": {"$ref": "#/$defs/text"},
     "audience": {"$ref": "#/$defs/text"},
     "prerequisites": {

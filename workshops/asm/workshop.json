@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/workshop.schema.json",
   "schema_version": 1,
-  "runner_protocol": 1,
+  "runner_protocol": 2,
   "title": "x86-64 Assembly, Arm & RISC-V",
   "audience": "C++ programmers learning assembly through x86-64, AArch64 and RV64I routines.",
   "prerequisites": [

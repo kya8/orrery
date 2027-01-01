@@ -21,6 +21,7 @@ add_executable(orrery
     src/files.cpp
     src/lessons.cpp
     src/runner.cpp
+    src/result.cpp
     src/tui/workshop.cpp
     src/tui/job.cpp
     src/tui/screen.cpp
@@ -28,7 +29,10 @@ add_executable(orrery
     src/tui/terminal.cpp
 )
 target_link_libraries(orrery PRIVATE Qt6::Core)
-qt_add_resources(orrery spec PREFIX "/" FILES schema/workshop.schema.json)
+qt_add_resources(orrery spec PREFIX "/" FILES
+    schema/workshop.schema.json
+    schema/runner-result.schema.json
+)
 target_compile_definitions(orrery PRIVATE ORRERY_VERSION="${PROJECT_VERSION}")
 if(WIN32)
     target_sources(orrery PRIVATE src/tui/terminal_windows.cpp)

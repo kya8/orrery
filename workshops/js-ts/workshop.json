@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/workshop.schema.json",
   "schema_version": 1,
-  "runner_protocol": 1,
+  "runner_protocol": 2,
   "title": "JavaScript & TypeScript",
   "audience": "C++ programmers learning to write JavaScript and TypeScript for the console and browser.",
   "prerequisites": [
