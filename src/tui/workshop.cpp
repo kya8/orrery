@@ -1,4 +1,5 @@
 #include "workshop.hpp"
+#include "../result.hpp"
 #include "job.hpp"
 #include "screen.hpp"
 #include "terminal.hpp"
@@ -7,6 +8,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
+#include <QJsonDocument>
 #include <QRegularExpression>
 #include <QTimer>
 
@@ -23,23 +25,6 @@ QString plain_text(const QByteArray &output)
 {
     static const QRegularExpression escapes{R"(\x1b\[[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f])"};
     return QString::fromUtf8(output).remove(escapes).replace('\t', "    ").trimmed();
-}
-
-QString diagnosis(const QString &log)
-{
-    const auto lines = log.split('\n');
-    for (const auto &line : lines) {
-        if (line.startsWith("The example works.") || line.startsWith("Support files differ."))
-            return line;
-        if (line.startsWith("FAIL!"))
-            return line.section("() ", -1).trimmed();
-        if (line.trimmed().startsWith("AssertionError"))
-            return line.section(": ", 1).trimmed();
-        if (line.startsWith("No :/") || line.startsWith("Expected ") || line.startsWith("Warning:")
-            || is_error(line))
-            return line.trimmed();
-    }
-    return "Open Output for details.";
 }
 
 // Decode complete keys for both interactive views. Input can split an
@@ -135,7 +120,7 @@ public:
             if (!ui_.docs && (console || code || status != QProcess::NormalExit))
                 page(Page::output);
             if (code || status != QProcess::NormalExit)
-                message("Run failed", diagnosis(ui_.output), Tone::red);
+                message("Run failed", "Open Output for details.", Tone::red);
             else if (shortcut == "r" && ui_.active().confirm)
                 message("Run finished", "Compare your prediction with the output. Press Enter when done.", Tone::cyan);
             else
@@ -317,8 +302,9 @@ private:
             message("Unavailable", "This lesson has no static checks.", Tone::yellow);
             return;
         }
-        if (command == "lint" && (debounce_.isActive() || job_.state() != QProcess::NotRunning)) {
-            message("Checking", "Press v again after the check finishes.", Tone::yellow);
+        if ((command == "lint" || command == "doctor")
+            && (debounce_.isActive() || job_.state() != QProcess::NotRunning)) {
+            message("Checking", "Wait for the current check to finish.", Tone::yellow);
             return;
         }
         if (job_.state() != QProcess::NotRunning) {
@@ -334,25 +320,39 @@ private:
             ui_.scroll = 0;
         if (command == "check")
             ui_.watching = true;
-        ui_.output = QString("Running %1 %2 %3 …").arg(ui_.course.launcher(), command, ui_.active().id);
+        auto args = ui_.course.arguments();
+        args << command;
+        if (command != "doctor")
+            args << ui_.active().id;
+        ui_.output = QString("Running %1 %2 …").arg(launcher, args.join(' '));
         message(command == "lint" ? "Linting" : "Checking", ui_.output, Tone::cyan);
-        job_.start(QCoreApplication::applicationFilePath(), ui_.course.arguments() << command << ui_.active().id);
+        job_.start(QCoreApplication::applicationFilePath(), args << "--json");
         draw();
     }
 
     void checked(bool success)
     {
-        ui_.output = plain_text(job_.readAll()).replace(QDir::currentPath() + "/", "");
+        const auto bytes = job_.readAll();
+        const auto data = QJsonDocument::fromJson(bytes).object();
+        const auto result = data["protocol"].toInt() == 2
+            ? Result::from_json(data)
+            : Result::problem("Could not read the check result.", "cli.output",
+                              Status::error, QString::fromUtf8(bytes));
+        success = success && result.ok();
+        const auto detail = plain_text(result.headline().toUtf8());
+        ui_.output = plain_text(result.text(true).toUtf8()).replace(QDir::currentPath() + "/", "");
         if (ui_.page == Page::output)
             ui_.scroll = 0;
         refresh_progress();
-        if (action_ == "lint") {
+        if (action_ == "doctor" || action_ == "lint") {
             if (!ui_.docs)
                 page(Page::output);
-            message(success ? "Lint passed" : "Lint diagnostics", success ? "See Output for details." : diagnosis(ui_.output),
-                    success ? Tone::green : Tone::yellow);
+            message(action_ == "doctor" ? "Doctor" : "Lint", detail, success ? Tone::green : Tone::yellow);
         } else if (!success) {
-            message("Needs work", diagnosis(ui_.output), Tone::yellow);
+            if (result.status == Status::error)
+                message("Check error", detail, Tone::red);
+            else
+                message("Needs work", detail, Tone::yellow);
         } else if (ui_.active().passed && !debounce_.isActive()) {
             const bool complete = unfinished() == count();
             const bool move = !ui_.docs && !ui_.browsing() && !ui_.confirm_reset
@@ -504,6 +504,8 @@ private:
         } else if (const auto demo = std::ranges::find(ui_.course.demos, key, &Demo::key);
                    demo != ui_.course.demos.end()) {
             run(key, "demo", demo->name);
+        } else if (key == "D") {
+            check("doctor");
         } else if (key == "v") {
             check("lint");
         } else if (key == "x") {

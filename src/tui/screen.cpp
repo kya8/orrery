@@ -303,6 +303,7 @@ std::vector<Line> content(const Screen &ui, int width)
             "- **Tab** cycles pages. Number keys jump to a page. **Esc** returns to the lesson.\n"
             "## Practice\n"
             "- **t** shows the task. **h** opens hints. **o** shows output.\n"
+            "- **D** checks runner setup with doctor.\n"
             "- **x** asks before resetting this lesson.\n"
             + actions + "- **?** closes this guide. **q** quits the workshop.", width);
     }
