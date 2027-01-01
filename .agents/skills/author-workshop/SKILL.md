@@ -1,67 +1,116 @@
 ---
 name: author-workshop
 description: >-
-  Create, extend or validate an interactive programming workshop in this
-  repository. Use when authoring a curriculum, companion guides, exercises,
-  hints, reference answers, checks or a new technology runner. To solve
-  a lesson, use the learner commands instead.
+  Design, author, review or maintain an interactive Orrery workshop.
+  Use for curricula, exercises, examples, guides, hints, reference answers,
+  checks, alternative implementations and technology runners. For requests
+  to solve a lesson, use the learner commands.
 ---
 
 # Orrery workshop author
 
-Start at the repository root. Inspect the closest existing package in
-`workshops/` and its `workshop.json`. Use the same language as the requested
-course. Keep each workshop self-contained after setup.
+Start at the repository root. Read the closest workshop's `workshop.json`
+and `curriculum.md` alongside the [package format](references/format.md).
+Use the requested language and reuse a suitable runner. Keep the course
+self-contained after setup. Learners need no AI service.
 
-## Design the progression
+## Design
 
-Identify what the learner already knows and the project they want to build.
-Give each lesson one observable goal, a plausible mistake and a check that
-distinguishes it. Reuse a setting, with fresh inputs and independent starters
-so a learner can jump ahead. Reserve a final exercise for combining skills.
-For examples, compare the exposure meters in `qml` and `js-ts`.
+Identify the audience, what they already know and what they should be
+able to do independently by the end. Choose a project with results they
+can see. Compare the observatory exposure meters in `qml` and `js-ts`.
+The first teaches live bindings. The second separates a calculation from
+its display. Pick activities that make the intended skill visible.
 
-## Write companion guides
+## Plan
 
-For a new course, add two short, independent guides under `docs/`. Connect
-the learner's prior knowledge to the new technology in one. In the other,
-walk through a real debugging session using the workshop's tools. Give
-readers a prediction to make and a result they can reproduce. Link to
-relevant lessons, demos and the other guide without revealing the answers.
-Keep shared launcher instructions in the root README.
+Write `curriculum.md` as a durable teaching plan. Explain why the
+sequence works. Under each `## <id>`, record the intended insight, a
+likely misconception and an example that distinguishes the two. Include
+enough reasoning for another author to revise the exercise later.
 
-Follow the [guide format](references/format.md#companion-guides). Link the
-guides from the workshop README and mention `./orrery <slug> docs` and
-the **i** shortcut. When extending a course, revisit affected examples.
+Map each lesson to one observable objective in `workshop.json`. Give it
+a stable ID and an `activity` slug describing what the learner does.
+Introduce each concept once and mark later practice with `reinforces`.
+Keep lessons independently runnable even when the ideas build on one
+another. Plan a capstone that combines earlier skills in a fresh task.
 
-## Build a lesson
+## Implement
 
-1. Implement the smallest complete solution first. Drive it with a runnable
-   example. Check behavior across changed inputs, boundaries and at least one
-   misconception. Prefer deterministic clocks or injected events over sleeps.
-2. Derive a meaningful starter by leaving a small edit. Confirm it fails for
-   the teaching reason. A missing tool or an unrelated crash is a broken
-   exercise. Keep checks and shared inputs identical across variants.
-3. In `lesson.md`, invite a prediction, teach the concept with a different
-   small example, then specify the task and a way to observe success.
-   In `hint.md`, progress from a conceptual nudge to concrete guidance.
-   Keep Markdown lines under 80 characters. Use workshop-qualified commands.
-4. Register the lesson in `workshops/<slug>/workshop.json`. Use the existing
-   runner whenever possible. See [the format](references/format.md) for the
-   fields, file layout and process contract. Keep course-specific decisions
-   out of the launcher.
+Build one small interactive exercise at a time. Provide a runnable
+example, checks and a clear way to observe the result. Choose completion
+separately from the activity.
 
-## Verify the result
+- `check` is the default. Write a reference solution and design a small
+  edit. A starter may fail for an intended reason or already pass, as in
+  a refactoring exercise. A passing starter still requires an edit.
+- `confirm` suits prediction, exploration and reflection. Supply a
+  working example and a concrete question learners can answer by running
+  it. They confirm their own learning after comparing the results.
 
-Use `./orrery <slug> validate NN` while iterating and omit the number for
-the final pass. Repeat with each declared runner, for example
-`./orrery js-ts -r bun validate`. On Windows use `.\orrery.ps1`. This checks
-the solution, starter and any wrong answer in isolated build directories.
-Inspect negative diagnostics and try another valid approach if a check might
-accidentally require one particular implementation. Run the example or demo
-to assess the learner experience. Report missing prerequisites and any checks
-you could not perform. Leave learner copies and progress untouched.
+Check behavior on changed inputs and boundaries. In `js-ts` lesson
+`budget`, nine 30-second exposures fill the meter but the clock must
+still reach 270 seconds. A wrong answer that caps both readings exposes
+the distinction. Report the failing input and what to reconsider.
 
-Check the guide list with `./orrery <slug> --plain docs` and open each
-guide by name. Check relative links, example output and terminal wrapping.
-In the TUI, use **i**, **Enter** and **Esc** to check navigation.
+For editable lessons, try a plausible wrong answer and a different valid
+implementation. Save [variants](references/format.md#variants) that
+demonstrate what the check accepts and rejects.
+Test a particular technique only when the task explicitly teaches it.
+Use injected events or clocks for timing. If varied inputs add coverage,
+fix and report the seed and keep a small reproducible failing case.
+
+## Explain
+
+In `lesson.md`, invite a prediction, explain the idea with a different
+small example, then state the task and how to see success. Write hints
+in `hint.md` that progress from a question to a concrete next step.
+Keep the answer available through the dedicated solution controls.
+Use real workshop-qualified commands and Markdown lines under 80 columns.
+
+For a new course, write two [guides](references/format.md#companion-guides).
+Connect prior knowledge to the technology in one. Walk through a real
+debugging session in the other. Give each a small experiment and links
+to relevant lessons, demos and the other guide.
+
+## Review
+
+Run `./orrery <slug> review` to inspect the package without invoking a
+runner. Read the code and checks before executing generated material.
+Review the teaching separately. Work from the starter, task and first
+hint. Can the intended audience predict a result, try one thing and
+understand the feedback using only concepts introduced so far?
+
+Trace each explanation against the program. Look for hidden prerequisites,
+accidental spoilers and valid approaches the check rejects. Give a human
+reviewer one concrete example per concern. Quote the relevant task line,
+show the observed behavior and identify the reasoning step to evaluate.
+For a self-assessed activity, what evidence helps the learner decide
+whether their explanation was sound?
+
+## Validate
+
+Use `./orrery <slug> validate <id>` while iterating. Run the entire
+workshop with every declared runner before finishing. On Windows use
+`.\orrery.ps1`. Here is a sample session on macOS or Linux.
+
+```sh
+./orrery js-ts review
+./orrery js-ts validate budget
+./orrery js-ts -r node validate
+./orrery js-ts -r bun validate
+```
+
+Inspect failing cases for the intended diagnostic. An unrelated crash or
+missing tool invalidates the result. Try examples and demos, check guide
+output with `--plain docs` and inspect navigation and wrapping in the TUI.
+Use an isolated workspace for learner actions. Keep real learner copies
+and progress untouched. Report what passed, what failed and any gaps.
+
+## Maintain
+
+Preserve lesson IDs and existing learner directories. When the sequence
+changes, revisit concept order, curriculum entries, numbered references,
+demos and guides. Turn a newly found misconception or rejected correct
+answer into a regression case. Recheck the explanations and diagnostics
+after changing a runner or dependency, then repeat validation.

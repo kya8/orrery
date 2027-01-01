@@ -1,13 +1,13 @@
 # Orrery
 
-Learn by fixing small, runnable programs. Each lesson opens with a task,
-a deliberately incomplete starter and checks that run when you save.
-Ask for a hint, compare with the reference answer or jump straight to a
-later exercise.
+Learn by experimenting with small programs. Predict the output, build
+a feature, repair a mistake or explore a working example. Each lesson
+has a task, progressive hints and a way to check your understanding.
+Jump straight to any exercise.
 
 - [QML and Qt](workshops/qml/README.md) · 15 lessons for C++ programmers.
   Build an observatory with Qt Quick and a C++ capture queue.
-- [JavaScript and TypeScript](workshops/js-ts/README.md) · 11 lessons
+- [JavaScript and TypeScript](workshops/js-ts/README.md) · 12 lessons
   using Node.js and npm or Bun. Drive an exposure meter, check incoming
   data and schedule an observing session.
 - [x86-64 assembly](workshops/asm/README.md) · 15 lessons including Arm
@@ -78,13 +78,29 @@ a retry with another runtime.
 
 ## Practice
 
+Choose lessons by number or stable ID. For example,
+`./orrery js-ts show budget` opens the same lesson as
+`./orrery js-ts show 01`. See both in `./orrery js-ts --plain lessons`.
+
+Editable exercises check your changes on save. Some begin with a
+working example. Try the task and save a change before checking it.
+For a prediction exercise, compare your reasoning with the output.
+Press **Enter** or use `complete` to record your own assessment.
+Opening, running or batch checking an example never confirms it.
+
+```sh
+./orrery js-ts show event-order
+./orrery js-ts run event-order
+./orrery js-ts complete event-order
+```
+
 | Key | Action |
 |---|---|
 | ← → or l | Switch lessons or browse the course |
 | 1–5 | Read the lesson, task, hints, output or diff |
 | i | Browse companion guides or return to your lesson |
 | e | Edit your copy in `VISUAL` or `EDITOR` |
-| Enter | Check and start watching for saves |
+| Enter | Check your work or confirm a self-assessed activity |
 | r or s | Run your version or the reference answer |
 | ? or q | Show shortcuts or quit |
 
@@ -96,10 +112,20 @@ Each workshop keeps its `exercises/` and `progress/` under
 `reset` discards edits to that lesson's starter files without prompting.
 Added files survive a reset. Deleting `build/` leaves your work intact.
 
+If a lesson's checks or shared inputs change, update them with
+`./orrery js-ts refresh budget` (substitute your workshop and lesson).
+This keeps your edits and saves old support files in the workshop's
+local `backups/` directory. Check the lesson again to record progress.
+
 ## Author a workshop
 
-A workshop is a directory under `workshops/` with a `workshop.json`
-manifest, lesson folders, optional guides in `docs/` and demos.
+Start with a `curriculum.md` teaching plan. Describe the audience,
+objectives, activities and concept progression in `workshop.json`.
+The [versioned schema](schema/workshop.schema.json) also defines the
+files and checks for each lesson. See the [JS/TS curriculum][plan]
+for an example. Packages can include nested files, shared resources,
+guides in `docs/` and standalone demos.
+
 The shared engine handles navigation, staging, progress and diffs.
 Each runner receives an action and a working directory.
 The Qt runner uses CMake and CTest.
@@ -116,15 +142,23 @@ Review generated code before running it.
 Learning and validation require no AI service.
 
 ```sh
+./orrery qml review
 ./orrery qml verify
 ./orrery qml validate
 ./orrery js-ts validate
 ./orrery js-ts -r bun validate
 ```
 
-`verify` checks reference answers and demos. `validate` also requires
-each starter and any supplied wrong answer to fail with its expected
-diagnostic. Append a lesson number to limit either command to one lesson.
-These commands use separate build trees and leave learner files alone.
+- `review` checks the manifest, concept order, curriculum coverage,
+  files, local Markdown links and Orrery command examples. It needs
+  no workshop runner. Authors still review teaching quality and check
+  that the examples and diagnostics match the promised skill.
+- `verify` runs reference answers, self-assessed examples and demos.
+- `validate` combines both passes and tests editable starters and
+  additional answers. Each can pass or fail with a specified diagnostic.
 
+Append a lesson ID to `verify` or `validate` to limit runner checks.
+Author checks leave learner files and progress alone.
+
+[plan]: workshops/js-ts/curriculum.md
 [format]: .agents/skills/author-workshop/references/format.md

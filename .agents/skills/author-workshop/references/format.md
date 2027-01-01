@@ -1,92 +1,212 @@
 # Package and process contract
 
-Create `workshops/<slug>/workshop.json`. Use lowercase letters, digits and
-hyphens for slugs. Avoid command names and all-numeric slugs. Orrery
-discovers packages by directory name. Include the slug in examples like
-`./orrery night-log check 01` so they work in any shell.
+Create `workshops/<slug>/workshop.json` and `curriculum.md` in the same
+directory. Follow the [version 1 schema][schema]. Use lowercase letters,
+digits and single hyphens for slugs. Avoid all-numeric workshop names and
+CLI command names. Run examples from the repository root and include the
+workshop slug, as in `./orrery js-ts run budget`.
+
+[schema]: ../../../../schema/workshop.schema.json
+
+## Manifest
+
+This example uses the Node runner for a short workshop called `night-log`.
+The learner predicts the result of reading a log, then repairs a counter.
 
 ```json
 {
+  "$schema": "../../schema/workshop.schema.json",
+  "schema_version": 1,
+  "runner_protocol": 1,
   "title": "Night log",
-  "requires": ["Node.js 24+ or Bun 1.5+"],
+  "audience": "Programmers learning JavaScript arrays.",
+  "prerequisites": ["Read functions and simple loops."],
+  "objectives": ["Count every observation, including repeated targets."],
+  "requires": ["Node.js 24+"],
   "runners": [
     {
       "name": "node",
       "command": ["node", "runners/node/run.mjs"],
       "minimum_version": "24.0"
-    },
-    {
-      "name": "bun",
-      "command": ["bun", "--no-install", "run", "runners/node/run.mjs"],
-      "minimum_version": "1.5"
     }
   ],
   "lessons": [
     {
-      "name": "01-count",
-      "chapter": "I   Observations",
-      "files": ["count.mjs"],
+      "id": "read-log",
+      "name": "log-preview",
+      "activity": "predict",
+      "objective": "Predict how many entries a repeated target creates.",
+      "introduces": ["array-entries"],
+      "completion": "confirm",
+      "files": [],
+      "shared": ["data/log.json"],
+      "console": true
+    },
+    {
+      "id": "count",
+      "name": "counter",
+      "activity": "repair",
+      "objective": "Count entries in empty and nonempty logs.",
+      "reinforces": ["array-entries"],
+      "files": ["src/count.mjs"],
+      "shared": ["data/log.json"],
       "console": true,
-      "failure": "Count every frame.",
-      "wrong_failure": "Count duplicate targets twice."
+      "failure": "Return zero for an empty log.",
+      "wrong_failure": "Count repeated targets separately.",
+      "variants": [
+        {"name": "loop"},
+        {"name": "skip-last", "failure": "Include the last entry."}
+      ]
     }
   ]
 }
 ```
 
-- Number lessons consecutively from 01. The directory under `exercises/`
-  matches `name`. Optional `chapter` starts a section. Optional `short_title`
-  fits a narrow sidebar. Set `console` to show output when a run exits.
-  Set `lint` to false if unsupported.
-- Start `lesson.md` with `# 01 · Count frames` and the task with
-  `## Your edit`. Supply `hint.md`. Other flat files form the starter.
-  List editable files in `files` and provide exactly those in `solution/`.
-  To test a misconception, override a subset of the solution in `wrong/`.
-  Set `failure` and, if applicable, `wrong_failure` to distinctive substrings
-  of actual failing diagnostics. Keep learner code out of validation paths.
-- Optional `demos` is an array of objects with `name`, `title` and `key`.
-  Use a free lowercase shortcut such as `m` or `b` and a matching directory
-  under `demos/`. Leave `i` available for Docs.
-- The Node runner uses `check.mjs` (node:test) and `run.mjs` or a standalone
-  `index.html`. Use native modules and erasable TypeScript in `.mts` files.
-  Run `npm ci --prefix runners/node` or
-  `bun install --cwd runners/node --frozen-lockfile` for the compiler.
-- List runners in priority order with unique names and argument arrays.
-  Orrery uses the first executable it finds that satisfies its optional
-  `minimum_version`. This check runs the executable with `--version` and
-  expects a numeric version such as `v24.0.1` or `1.5.0`.
-  Use `-r NAME` to test a runner explicitly. Runners share learner files
-  and progress. For a Node-only course omit Bun and adjust `requires`.
-- For Qt, follow the QML package's `kind` values and CMake target conventions.
-  Qt builds need each course's lesson targets to follow the `lesson_NN`
-  naming convention. The supplied preview loads `Main.qml`.
+Use `prerequisites` for assumed knowledge, `requires` for tools and
+`objectives` for course outcomes. Give each lesson its own `objective`.
+An `activity` is an open-ended slug such as `predict`, `configure`,
+`refactor` or `debug`. It describes the interaction. The `completion`
+field controls how Orrery records a pass.
+
+## Order and concepts
+
+- `lessons` sets display order. Each unique `id` is a stable selector.
+  Keep it across edits and moves. Avoid purely numeric IDs and `all`.
+  Here `./orrery night-log show count` and `./orrery night-log show 02`
+  select the same lesson. Use stable IDs in examples that should survive
+  reordering.
+- `name` selects a unique folder under `exercises/`. Existing learner
+  copies also use this name. Keep it stable where possible. The Qt
+  runner needs a unique two-digit prefix as in `01-kit`.
+- Provide `introduces`, `reinforces` or both. Use nonempty lists of
+  concept slugs. Each introduction is unique across the course. A lesson
+  may reinforce only concepts introduced by earlier lessons.
+- `chapter` begins a section. `short_title` fits a narrow sidebar.
+  Set `console` to true for output that stays visible after the run.
+  Set `lint` to false when the runner has no lint action for a lesson.
+
+Begin `curriculum.md` with `# Title`. Put general design notes before
+the first lesson. Give each ID exactly one `## <id>` heading followed
+by teaching notes. Reserve level two for these IDs. The example above
+needs `## read-log` and `## count`. See the [JS/TS plan][plan].
+
+[plan]: ../../../../workshops/js-ts/curriculum.md
+
+## Exercise files
+
+Each `exercises/<name>/` contains a `lesson.md` starting with `# Title`
+and a nonempty task under `## Task`. Existing `# 01 · Title` and
+`## Your edit` headings also work. Supply `hint.md` with progressive
+hints. Keep explanations and hints free of complete answers and direct
+solution links.
+
+Place the starter, runnable example, checks and support files beside
+these documents. Nested paths are supported. Orrery stages these inputs
+recursively, excluding the two documents and the root directories
+`solution/`, `wrong/` and `variants/`. Use relative paths with forward
+slashes, regular files and portable names. Avoid dotfiles, symlinks,
+case collisions and names ending in a space or period.
+
+Put common inputs in `shared/` at the workshop root and list just the
+required paths per lesson in `shared`. Here `shared/data/log.json`
+becomes `data/log.json` in each staged example. Shared paths cannot
+collide with local files or serve as editable files.
+
+After a package update, `check` flags outdated support files. Learners
+can use `./orrery night-log refresh count` to back up and update those
+files while preserving editable files. Author validation always stages
+fresh copies independently of the learner workspace.
+
+## Completion
+
+- **check** is the default. List one or more editable starter paths in
+  `files`. Supply exactly those paths under `solution/`. A lesson with
+  `failure` must fail its starter check and emit that text. Omit the
+  field when the starter already passes, for example when refactoring a
+  loop. In that case a learner must change at least one editable file
+  and pass the checks. Define what to preserve and how to judge the edit.
+- **confirm** uses `"files": []` and a passing runnable example with a
+  check. Omit `solution/`, `wrong/` and `variants/`. Leave out `failure`,
+  `wrong_failure` and `variants`. Give learners a prediction or comparison
+  to make. They run `./orrery night-log run read-log`, reflect and then
+  use `./orrery night-log complete read-log` or **Enter** in the lesson.
+  A passing example alone does not record initial completion.
+
+## Variants
+
+Each fixture overlays the reference solution. Mirror the editable paths
+you override and change at least one file. All other editable files come
+from `solution/`. Keep checks and inputs identical for every attempt.
+
+- `wrong/` holds one rejected answer. Pair it with `wrong_failure`.
+- Register each `variants/<name>/` in `variants` with a unique slug.
+  Include `failure` for a rejected answer. Omit it for an accepted
+  alternative. For instance, `variants/loop/src/count.mjs` must pass
+  and `variants/skip-last/src/count.mjs` must fail in the sample above.
+
+For every expected failure use a distinctive, stable substring of the
+actual diagnostic. The runner must also exit unsuccessfully. Choose
+messages that explain the observed mistake across all declared runners.
+See [assembly lesson 05][budget] and its [manifest][asm]. One variant
+reverses the operands and still branches correctly. Another computes
+the right value but skips the conditional jump required by the task.
+
+[budget]: ../../../../workshops/asm/exercises/05-budget/lesson.md
+[asm]: ../../../../workshops/asm/workshop.json
 
 ## Companion guides
 
-Orrery discovers `docs/<name>.md` directly inside a workshop in filename
-order. Use lowercase letters, numbers and single hyphens for names.
-Start the file with `# Title` and include a nonempty body. No manifest
-entry or runner is required to read a guide. Other assets such as PNGs
-can share the directory. Keep every Markdown line below 80 characters.
+Orrery discovers `docs/<slug>.md` in filename order without a manifest
+entry. Start with `# Title` and a nonempty body. Use `##` sections,
+short lists, fenced examples and relative links. Keep Markdown lines
+under 80 columns. Other assets such as PNGs can share the directory.
 
-Use `##` sections, short lists, fenced examples and relative Markdown
-links. Use `./orrery <slug> docs <name>` in lesson text to point to a
-guide. For example, `./orrery qml docs qt-for-cpp` reads
-`workshops/qml/docs/qt-for-cpp.md`. Avoid depending on a browser,
-external links or a completed exercise for the explanation.
+Link the guides from the workshop README. Mention **i** in the TUI and
+`./orrery <slug> docs`. To open a specific guide use its filename stem,
+as in `./orrery qml docs qt-for-cpp`. Keep shared launcher instructions
+in the root README.
 
-## Adding a runner
+## Runners and demos
 
-The launcher executes the runner argument array directly from the repository
-root, appending five arguments in order.
+List runners in priority order with unique names and argument arrays.
+Orrery uses the first available executable satisfying `minimum_version`,
+when set. Its `--version` output must start with a numeric version such
+as `v24.0.1` or `1.5.0`. Use `-r <name>` to select one explicitly.
+
+- The Node and Bun runner expects `check.mjs` using `node:test` and
+  either `run.mjs` or `index.html` at the exercise or demo root. Use
+  erasable syntax in `.mts` files, including nested modules.
+  Install the compiler with `npm ci --prefix runners/node` or
+  `bun install --cwd runners/node --frozen-lockfile`.
+- Qt uses `kind` values `console`, `module` or `preview`. Follow the QML
+  `NN-name` folders and `lesson_NN` CMake targets. The preview uses
+  `Main.qml` and `tst_lesson.qml`.
+- For assembly, follow `workshops/asm` for source names and `cases.json`.
+- Optional `demos` entries specify `name`, `title` and a free lowercase
+  shortcut `key`. Reserve **i** for guides. Each demo has a matching
+  `demos/<name>/` directory. Give it an independent example and check.
+
+For a new runner, use protocol 1. Orrery executes the configured argument
+array from the repository root and appends five arguments in order.
 
 1. Action (`check`, `run`, `lint`, `demo` or `check-demo`).
 2. Workshop root relative to the repository.
-3. Lesson or demo name.
+3. Lesson folder name or demo name.
 4. Staged lesson directory or tracked demo directory.
-5. Variant (`work`, `solution`, `starter` or `wrong`).
+5. Variant (`work`, `solution`, `starter`, `wrong` or `variants/<name>`).
 
-Use the supplied directory. Return zero on success, print actionable errors
-on failure and make checks noninteractive. A demo check must finish without
-opening a UI. Runner code, exercises and manifests are executable project
-inputs. Review unfamiliar code before running it.
+Use the supplied directory. The `solution` variant also covers demos and
+self-assessed examples. Return zero on success, print actionable errors
+on failure and keep checks noninteractive. A demo check must finish
+without opening a UI. Keep technology-specific details in the runner.
+
+## Author commands
+
+- `review` checks the manifest, package layout, curriculum, local links,
+  fences, command examples and obvious answer leaks without a runner.
+- `verify [id]` runs reference answers or self-assessed example checks.
+- `validate [id]` runs the static review, then checks reference answers,
+  examples, starters and declared variants against their expectations.
+- Omit the ID on `verify` or `validate` to include all lessons and demos.
+  These commands stage answers under `build/workshops/<slug>/`. Learner
+  commands such as `check` and `complete` use `local/workshops/<slug>/`.
