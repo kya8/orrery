@@ -1,5 +1,21 @@
 {
+  "$schema": "../../schema/workshop.schema.json",
+  "schema_version": 1,
+  "runner_protocol": 1,
   "title": "x86-64 Assembly, Arm & RISC-V",
+  "audience": "C++ programmers learning assembly through x86-64, AArch64 and RV64I routines.",
+  "prerequisites": [
+    "Read integer expressions, conditionals and loops in C++.",
+    "Follow a pointer through a contiguous array and distinguish signed from unsigned values."
+  ],
+  "objectives": [
+    "Trace a register result through arithmetic, partial writes and bit extraction.",
+    "Choose signed or unsigned comparisons that handle equality and extreme values.",
+    "Process a bounded pixel buffer while preserving bytes outside the requested range.",
+    "Keep a value across a helper call while preserving the caller's registers and stack alignment.",
+    "Implement sensor calculations on AArch64 and RV64I and compare their control flow with x86-64.",
+    "Decode a packed observation plan and stop at the first block that exceeds the remaining budget."
+  ],
   "runners": [
     {
       "name": "unicorn",
@@ -28,7 +44,11 @@
   ],
   "lessons": [
     {
+      "id": "registers",
       "name": "01-registers",
+      "activity": "repair",
+      "objective": "Return an arbitrary 64-bit station ID using the System V AMD64 argument and result registers.",
+      "introduces": ["calling-conventions", "register-copies"],
       "chapter": "I    x86-64 basics",
       "files": ["x86_64.s"],
       "console": true,
@@ -36,28 +56,48 @@
       "wrong_failure": "Read each new ID from RDI."
     },
     {
+      "id": "exposure",
       "name": "02-exposure",
+      "activity": "implement",
+      "objective": "Multiply the frame count by the exposure time and add setup once, retaining the low 64 bits.",
+      "introduces": ["integer-arithmetic", "wraparound"],
+      "reinforces": ["calling-conventions", "register-copies"],
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Multiply frames by seconds.",
       "wrong_failure": "Add setup time only once."
     },
     {
+      "id": "widths",
       "name": "03-widths",
+      "activity": "repair",
+      "objective": "Clear the high half of a record and replace its low byte while preserving bits 8 through 31.",
+      "introduces": ["register-widths", "zero-extension"],
+      "reinforces": ["register-copies"],
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Replace the low byte with the camera tag.",
       "wrong_failure": "Clear the upper 32 bits of the result."
     },
     {
+      "id": "fields",
       "name": "04-fields",
+      "activity": "implement",
+      "objective": "Extract bits 8 through 11 of a telemetry word independently of surrounding flags and data.",
+      "introduces": ["logical-shifts", "bit-masks"],
+      "reinforces": ["register-widths"],
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Shift the channel down by eight bits.",
       "wrong_failure": "Mask off the flags above the channel."
     },
     {
+      "id": "budget",
       "name": "05-budget",
+      "activity": "implement",
+      "objective": "Use cmp and a conditional jump to accept unsigned durations within budget, including equality.",
+      "introduces": ["condition-flags", "unsigned-comparisons", "conditional-branches"],
+      "reinforces": ["register-widths"],
       "chapter": "II   Flags and memory",
       "files": ["x86_64.s"],
       "console": true,
@@ -65,35 +105,60 @@
       "wrong_failure": "Accept an exact fit too."
     },
     {
+      "id": "signed",
       "name": "06-signed",
+      "activity": "repair",
+      "objective": "Return the lower signed 64-bit reading even when the readings have opposite signs.",
+      "introduces": ["signed-comparisons"],
+      "reinforces": ["condition-flags", "conditional-branches"],
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Return the lower of the two readings.",
       "wrong_failure": "Treat a negative reading as colder than a positive one."
     },
     {
+      "id": "samples",
       "name": "07-samples",
+      "activity": "repair",
+      "objective": "Load the correct unsigned 16-bit pixel by index from a little-endian byte buffer.",
+      "introduces": ["memory-loads", "scaled-addressing", "byte-order"],
+      "reinforces": ["zero-extension", "register-widths"],
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Load both bytes of the sample.",
       "wrong_failure": "Scale the sample index by two."
     },
     {
+      "id": "sum",
       "name": "08-sum",
+      "activity": "extend",
+      "objective": "Sum a bounded row of unsigned bytes without losing carries or reading an empty row.",
+      "introduces": ["bounded-loops"],
+      "reinforces": ["memory-loads", "zero-extension", "unsigned-comparisons", "integer-arithmetic"],
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Add all the readings in the row.",
       "wrong_failure": "Keep carries beyond the low byte."
     },
     {
+      "id": "clamp",
       "name": "09-clamp",
+      "activity": "repair",
+      "objective": "Cap pixels above an unsigned limit in place, count changes and preserve the remaining bytes.",
+      "introduces": ["memory-stores", "pointer-arithmetic"],
+      "reinforces": ["bounded-loops", "unsigned-comparisons", "register-widths"],
       "files": ["x86_64.s"],
       "console": true,
       "failure": "Write the capped brightness back to the row.",
       "wrong_failure": "Compare brightness as an unsigned byte."
     },
     {
+      "id": "stack",
       "name": "10-stack",
+      "activity": "repair",
+      "objective": "Preserve the full frame count across a helper call and restore the caller's registers and stack.",
+      "introduces": ["stack-alignment", "register-preservation"],
+      "reinforces": ["calling-conventions", "integer-arithmetic"],
       "chapter": "III  Calls and the stack",
       "files": ["x86_64.s"],
       "console": true,
@@ -101,7 +166,12 @@
       "wrong_failure": "Restore rbx before returning."
     },
     {
+      "id": "guide",
       "name": "11-guide",
+      "activity": "repair",
+      "objective": "Convert signed guide ticks to motor steps and return the full 64-bit position on AArch64.",
+      "introduces": ["aarch64-registers", "shifted-operands"],
+      "reinforces": ["calling-conventions", "register-widths", "integer-arithmetic"],
       "chapter": "IV   Arm AArch64",
       "files": ["aarch64.s"],
       "console": true,
@@ -109,14 +179,24 @@
       "wrong_failure": "Keep the full signed position in x0."
     },
     {
+      "id": "hot-pixels",
       "name": "12-hot-pixels",
+      "activity": "extend",
+      "objective": "Count pixels at or above a threshold in an AArch64 loop over a fixed number of bytes.",
+      "introduces": ["post-indexed-loads"],
+      "reinforces": ["aarch64-registers", "memory-loads", "bounded-loops", "unsigned-comparisons", "condition-flags"],
       "files": ["aarch64.s"],
       "console": true,
       "failure": "Skip pixels below the hot threshold.",
       "wrong_failure": "Include a pixel exactly at the threshold."
     },
     {
+      "id": "thermometer",
       "name": "13-thermometer",
+      "activity": "repair",
+      "objective": "Convert a biased RV64I reading from eighths into whole degrees rounded toward negative infinity.",
+      "introduces": ["rv64i-registers", "arithmetic-shifts"],
+      "reinforces": ["calling-conventions", "logical-shifts", "integer-arithmetic"],
       "chapter": "V    RISC-V RV64I",
       "files": ["riscv64.s"],
       "console": true,
@@ -124,14 +204,23 @@
       "wrong_failure": "Keep the sign of a negative reading."
     },
     {
+      "id": "clear-window",
       "name": "14-clear-window",
+      "activity": "implement",
+      "objective": "Find the earliest pair of consecutive samples strictly below a limit or return the prefix length.",
+      "introduces": ["compare-and-branch", "overlapping-windows"],
+      "reinforces": ["rv64i-registers", "memory-loads", "pointer-arithmetic", "bounded-loops", "unsigned-comparisons"],
       "files": ["riscv64.s"],
       "console": true,
       "failure": "Find two consecutive clear samples.",
       "wrong_failure": "Try pairs starting at odd indices too."
     },
     {
+      "id": "capstone",
       "name": "15-capstone",
+      "activity": "implement",
+      "objective": "Skip disabled records and sum complete blocks until the first unaffordable exposure block.",
+      "reinforces": ["bit-masks", "memory-loads", "integer-arithmetic", "pointer-arithmetic", "bounded-loops", "unsigned-comparisons"],
       "chapter": "VI   x86-64 capstone",
       "files": ["x86_64.s"],
       "console": true,

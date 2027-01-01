@@ -1,5 +1,20 @@
 {
+  "$schema": "../../schema/workshop.schema.json",
+  "schema_version": 1,
+  "runner_protocol": 1,
   "title": "JavaScript & TypeScript",
+  "audience": "C++ programmers learning to write JavaScript and TypeScript for the console and browser.",
+  "prerequisites": [
+    "Read functions, loops, records and callbacks in C++.",
+    "Run commands from a terminal and edit source files."
+  ],
+  "objectives": [
+    "Transform observation records without accidentally sharing mutable state.",
+    "Connect browser controls to a display that updates after each input event.",
+    "Validate incoming data and use TypeScript to reject invalid calls before execution.",
+    "Select and run the correct test file with Node.js or Bun.",
+    "Schedule asynchronous exposures in order, respecting a deadline and propagating camera failures."
+  ],
   "runners": [
     {"name": "node", "command": ["node", "runners/node/run.mjs"], "minimum_version": "24.0"},
     {"name": "bun", "command": ["bun", "--no-install", "run", "runners/node/run.mjs"], "minimum_version": "1.5"}
@@ -11,7 +26,11 @@
   ],
   "lessons": [
     {
+      "id": "budget",
       "name": "01-budget",
+      "activity": "implement",
+      "objective": "Compute total exposure time and a meter fraction capped at one.",
+      "introduces": ["modules", "numeric-expressions", "object-literals"],
       "chapter": "I    JavaScript",
       "files": ["budget.mjs"],
       "console": true,
@@ -19,21 +38,36 @@
       "wrong_failure": "Keep the full duration beyond the budget."
     },
     {
+      "id": "targets",
       "name": "02-targets",
+      "activity": "repair",
+      "objective": "Filter targets by altitude and return independent records in catalog order.",
+      "introduces": ["array-transforms", "object-identity", "callbacks"],
+      "reinforces": ["object-literals"],
       "files": ["targets.mjs"],
       "console": true,
       "failure": "Queue only targets at or above 30 degrees.",
       "wrong_failure": "Give each queued target its own object."
     },
     {
+      "id": "events",
       "name": "03-events",
+      "activity": "repair",
+      "objective": "Keep exposures sequential and settle the session promise only after the last exposure.",
+      "introduces": ["promises", "event-loop"],
+      "reinforces": ["callbacks"],
       "files": ["events.mjs"],
       "console": true,
       "failure": "Wait for the last exposure before returning.",
       "wrong_failure": "Finish one exposure before starting the next."
     },
     {
+      "id": "plan",
       "name": "04-plan",
+      "activity": "implement",
+      "objective": "Validate unknown input and return only the two positive safe integers required by a plan.",
+      "introduces": ["runtime-validation", "type-narrowing"],
+      "reinforces": ["object-literals"],
       "chapter": "II   Input and events",
       "files": ["plan.mts"],
       "console": true,
@@ -41,21 +75,36 @@
       "wrong_failure": "Reject invalid input at runtime."
     },
     {
+      "id": "view",
       "name": "05-view",
+      "activity": "extend",
+      "objective": "Refresh the clock and meter as either slider moves, preserving the initial draw.",
+      "introduces": ["dom-events"],
+      "reinforces": ["callbacks", "event-loop", "numeric-expressions"],
       "files": ["view.js"],
       "console": true,
       "failure": "Update the display as the frame count changes.",
       "wrong_failure": "Listen to the seconds control as well."
     },
     {
+      "id": "closures",
       "name": "06-closures",
+      "activity": "implement",
+      "objective": "Give each log its own sequence of entries, even for two logs from the same station.",
+      "introduces": ["closures"],
+      "reinforces": ["modules", "callbacks", "object-identity"],
       "files": ["log.mjs"],
       "console": true,
       "failure": "Advance the serial on every call.",
       "wrong_failure": "Give each new log its own counter."
     },
     {
+      "id": "structure",
       "name": "07-structure",
+      "activity": "repair",
+      "objective": "Accept catalog entries and field notes while rejecting calls missing a required label field.",
+      "introduces": ["structural-typing", "type-tests"],
+      "reinforces": ["object-literals"],
       "chapter": "III  TypeScript",
       "files": ["label.mts"],
       "console": true,
@@ -63,21 +112,36 @@
       "wrong_failure": "Unused '@ts-expect-error' directive."
     },
     {
+      "id": "generics",
       "name": "08-generics",
+      "activity": "generalize",
+      "objective": "Preserve the input item type when selecting the first highest-scoring candidate or returning undefined.",
+      "introduces": ["generic-functions", "readonly-arrays"],
+      "reinforces": ["callbacks", "type-tests", "object-identity"],
       "files": ["best.mts"],
       "console": true,
       "failure": "Type 'string' is not assignable to type 'number'.",
       "wrong_failure": "Compare negative scores too."
     },
     {
+      "id": "states",
       "name": "09-states",
+      "activity": "implement",
+      "objective": "Format every station state and keep the compiler able to flag an unhandled alternative.",
+      "introduces": ["discriminated-unions", "exhaustiveness"],
+      "reinforces": ["type-narrowing"],
       "files": ["state.mts"],
       "console": true,
       "failure": "is not assignable to type 'never'.",
       "wrong_failure": "Keep fault code zero."
     },
     {
+      "id": "tooling",
       "name": "10-tooling",
+      "activity": "configure",
+      "objective": "Give Node.js and Bun separate test scripts that run the observation tests while preserving both previews.",
+      "introduces": ["package-scripts", "test-runners"],
+      "reinforces": ["modules"],
       "chapter": "IV   Tools and integration",
       "short_title": "Node and Bun scripts",
       "files": ["package.json"],
@@ -86,7 +150,12 @@
       "wrong_failure": "Use Bun's test runner for the test:bun script."
     },
     {
+      "id": "capstone",
       "name": "11-capstone",
+      "activity": "implement",
+      "objective": "Process whole frames in order, pause before an overrun and propagate a failed exposure.",
+      "introduces": ["promise-rejection"],
+      "reinforces": ["promises", "callbacks", "readonly-arrays", "discriminated-unions"],
       "files": ["shift.mts"],
       "console": true,
       "failure": "Await every frame in queue order, including an exact fit.",

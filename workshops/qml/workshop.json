@@ -1,5 +1,19 @@
 {
+  "$schema": "../../schema/workshop.schema.json",
+  "schema_version": 1,
+  "runner_protocol": 1,
   "title": "QML Workshop",
+  "audience": "C++ programmers building their first Qt Quick interface and connecting it to C++ objects.",
+  "prerequisites": [
+    "Read and modify C++ classes, lambdas and standard containers.",
+    "Navigate a source tree and run a build command in a terminal."
+  ],
+  "objectives": [
+    "Package a resource and load a QML module that passes static and launch checks.",
+    "Keep component geometry and displayed values correct through input changes and resizes.",
+    "Expose C++ state, calculations and events to QML with observable updates.",
+    "Drive a first-in, first-out capture queue and keep its rows, total and last capture in sync."
+  ],
   "runners": [
     {"name": "qt", "command": ["build/tui/bin/qt-runner"]}
   ],
@@ -10,7 +24,11 @@
   ],
   "lessons": [
     {
+      "id": "kit",
       "name": "01-kit",
+      "activity": "configure",
+      "objective": "Embed a station identifier in the executable so Qt can read it from any working directory.",
+      "introduces": ["cmake-targets", "qt-resources"],
       "chapter": "I    Qt essentials",
       "short_title": "Resources with CMake",
       "kind": "console",
@@ -20,7 +38,11 @@
       "failure": "No :/station/call-sign.txt"
     },
     {
+      "id": "events",
       "name": "02-events",
+      "activity": "implement",
+      "objective": "Deliver both beacon pulses in order after the two send calls have returned.",
+      "introduces": ["signals", "event-loop", "queued-delivery"],
       "short_title": "Signals and event loop",
       "kind": "console",
       "console": true,
@@ -30,82 +52,147 @@
       "wrong_failure": "Expected both sends to return before receiving 7, then 9."
     },
     {
+      "id": "tools",
       "name": "03-tools",
+      "activity": "repair",
+      "objective": "Resolve both unqualified property lookups while keeping the compiled QML display responsive to changes.",
+      "introduces": ["qml-modules", "name-resolution", "static-diagnostics"],
+      "reinforces": ["cmake-targets", "qt-resources"],
       "short_title": "Modules and qmllint",
       "kind": "module",
       "files": ["Main.qml"],
       "failure": "Unqualified access"
     },
     {
+      "id": "objects",
       "name": "04-objects",
+      "activity": "repair",
+      "objective": "Set the initial planet properties and keep it centered in the finder through zoom and resize.",
+      "introduces": ["object-tree", "qml-properties", "anchors"],
+      "reinforces": ["name-resolution"],
       "chapter": "II   Qt Quick",
       "kind": "preview",
       "files": ["Main.qml"],
       "failure": "Set the name on the root Rectangle."
     },
     {
+      "id": "bindings",
       "name": "05-bindings",
+      "activity": "implement",
+      "objective": "Recompute exposure time and cap the meter at its current track width as inputs change.",
+      "introduces": ["property-bindings"],
+      "reinforces": ["qml-properties", "object-tree"],
       "kind": "preview",
       "files": ["Main.qml"],
       "failure": "Recompute the duration whenever either slider changes."
     },
     {
+      "id": "components",
       "name": "06-components",
+      "activity": "extend",
+      "objective": "Require a title and accent for every card and keep each instance's display independent.",
+      "introduces": ["components", "required-properties"],
+      "reinforces": ["property-bindings"],
       "kind": "preview",
       "files": ["ModeCard.qml"],
       "failure": "Display each card's own title."
     },
     {
+      "id": "signals",
       "name": "07-signals",
+      "activity": "repair",
+      "objective": "Emit the current burst size once per tap and add each delivered count to the page total.",
+      "introduces": ["signal-handlers"],
+      "reinforces": ["signals", "components", "qml-properties"],
       "kind": "preview",
       "files": ["Main.qml", "Shutter.qml"],
       "failure": "Emit the current burst size."
     },
     {
+      "id": "layouts",
       "name": "08-layouts",
+      "activity": "repair",
+      "objective": "Allocate spare width to the sky and keep the details card at its preferred width when visible.",
+      "introduces": ["layout-hints"],
+      "reinforces": ["anchors", "object-tree"],
       "kind": "preview",
       "files": ["Main.qml"],
       "failure": "Give the details card a preferred width of 144."
     },
     {
+      "id": "delegates",
       "name": "09-delegates",
+      "activity": "implement",
+      "objective": "Show each row's target and duration and select the correct row even after insertion.",
+      "introduces": ["model-roles", "delegates"],
+      "reinforces": ["required-properties", "property-bindings", "signal-handlers"],
       "kind": "preview",
       "files": ["Main.qml"],
       "failure": "Read targetName from the model."
     },
     {
+      "id": "states",
       "name": "10-states",
+      "activity": "implement",
+      "objective": "Animate the roof in both directions and keep its open position correct after a resize.",
+      "introduces": ["visual-states", "transitions"],
+      "reinforces": ["property-bindings", "event-loop"],
       "kind": "preview",
       "files": ["Main.qml"],
       "failure": "Bind state to the requested position."
     },
     {
+      "id": "properties",
       "name": "11-properties",
+      "activity": "repair",
+      "objective": "Clamp a C++ property and refresh QML exactly once per effective value change.",
+      "introduces": ["cpp-properties", "change-notifications"],
+      "reinforces": ["qml-modules", "property-bindings", "signals"],
       "chapter": "III  C++ interop",
       "kind": "preview",
       "files": ["exposure.hpp"],
       "failure": "Notify QML after storing the new exposure."
     },
     {
+      "id": "methods",
       "name": "12-methods",
+      "activity": "extend",
+      "objective": "Expose a C++ frame calculation and label formatter and update the caption when either input changes.",
+      "introduces": ["invokable-methods"],
+      "reinforces": ["qml-modules", "property-bindings"],
       "kind": "preview",
       "files": ["Main.qml", "planner.hpp"],
       "failure": "Return whole exposures for arbitrary budgets."
     },
     {
+      "id": "connections",
       "name": "13-connections",
+      "activity": "implement",
+      "objective": "Return each accepted target and sequence number to QML without consuming numbers on rejection.",
+      "introduces": ["connections"],
+      "reinforces": ["signals", "signal-handlers", "invokable-methods"],
       "kind": "preview",
       "files": ["Main.qml", "shutter.hpp"],
       "failure": "Publish one captured signal for a valid target."
     },
     {
+      "id": "model",
       "name": "14-model",
+      "activity": "implement",
+      "objective": "Serve per-row durations from a C++ list model and announce exactly one insertion for each valid target.",
+      "introduces": ["cpp-list-models", "row-insertion"],
+      "reinforces": ["model-roles", "delegates"],
       "kind": "preview",
       "files": ["target_model.cpp"],
       "failure": "Read the duration from the requested row."
     },
     {
+      "id": "capstone",
       "name": "15-capstone",
+      "activity": "implement",
+      "objective": "Advance a capture queue one frame at a time, update every observer and stop automatic capture when idle.",
+      "introduces": ["row-updates", "row-removal", "timers"],
+      "reinforces": ["cpp-list-models", "change-notifications", "connections", "event-loop", "property-bindings"],
       "kind": "preview",
       "files": ["Main.qml", "capture_queue.cpp"],
       "failure": "Signal a role change while the first job still has frames."
