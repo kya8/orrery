@@ -90,19 +90,24 @@ whether their explanation was sound?
 
 ## Validate
 
+After reviewing runner code, use `./orrery <slug> doctor` to inspect
+tool versions, capabilities and missing dependencies. Follow the
+[runner protocol](references/format.md#runner-protocol) for new runners.
 Use `./orrery <slug> validate <id>` while iterating. Run the entire
 workshop with every declared runner before finishing. On Windows use
 `.\orrery.ps1`. Here is a sample session on macOS or Linux.
 
 ```sh
 ./orrery js-ts review
-./orrery js-ts validate budget
+./orrery js-ts doctor
+./orrery js-ts validate budget --json
 ./orrery js-ts -r node validate
 ./orrery js-ts -r bun validate
 ```
 
-Inspect failing cases for the intended diagnostic. An unrelated crash or
-missing tool invalidates the result. Try examples and demos, check guide
+Inspect each variant's `matched` value and diagnostic. A rejected answer
+should return `failed` with a teaching message. An `error` indicates a
+problem with the setup, runner or package. Try examples, check guide
 output with `--plain docs` and inspect navigation and wrapping in the TUI.
 Use an isolated workspace for learner actions. Keep real learner copies
 and progress untouched. Report what passed, what failed and any gaps.

@@ -27,6 +27,7 @@ Developer PowerShell matching your Qt kit.
 ```sh
 ./orrery                     # Pick a workshop
 ./orrery workshops           # List courses, lesson and guide counts, runners
+./orrery doctor              # Check setup before starting a workshop
 ./orrery qml                 # Resume QML
 ./orrery js-ts 04            # Open one lesson
 ./orrery js-ts edit 04       # Open its files in your editor
@@ -76,6 +77,26 @@ a retry with another runtime.
 ./orrery js-ts --runner node check 04
 ```
 
+## Check your setup
+
+`doctor` checks the selected workshop, or all workshops if none is
+selected. It lists usable runners, versions, missing tools and fixes.
+Without an override, one ready runner per workshop is enough. Orrery
+uses the same checks to select a runner before an exercise starts.
+
+```sh
+./orrery doctor
+./orrery js-ts doctor
+./orrery js-ts -r bun doctor
+./orrery qml doctor --json
+```
+
+The checks run offline after the launcher builds. They start the
+configured runners without installing dependencies or running learner
+code. They cannot verify browser behavior or permission to execute
+emulated instructions. The assembly runner's `uv` command can create
+an empty local virtual environment on first use.
+
 ## Practice
 
 Choose lessons by number or stable ID. For example,
@@ -99,6 +120,8 @@ Opening, running or batch checking an example never confirms it.
 | ← → or l | Switch lessons or browse the course |
 | 1–5 | Read the lesson, task, hints, output or diff |
 | i | Browse companion guides or return to your lesson |
+| D | Check runner setup in the Output tab |
+| v or o | Run static checks or read the full output |
 | e | Edit your copy in `VISUAL` or `EDITOR` |
 | Enter | Check your work or confirm a self-assessed activity |
 | r or s | Run your version or the reference answer |
@@ -106,6 +129,10 @@ Opening, running or batch checking an example never confirms it.
 
 Use `--plain` for text output. Run `./orrery --help` for all commands
 and `./orrery --version` to print the version.
+
+When a check fails, look for the source location, expected and actual
+values, or a suggested fix in Output. A tool or setup error leaves
+previously recorded progress alone.
 
 Each workshop keeps its `exercises/` and `progress/` under
 `local/workshops/<name>/`. Switching runners keeps your work. A single
@@ -127,7 +154,8 @@ for an example. Packages can include nested files, shared resources,
 guides in `docs/` and standalone demos.
 
 The shared engine handles navigation, staging, progress and diffs.
-Each runner receives an action and a working directory.
+Each runner receives an action and a working directory. The
+[runner protocol][protocol] defines setup checks and diagnostics.
 The Qt runner uses CMake and CTest.
 The JavaScript runner uses Node or Bun and the same TypeScript compiler.
 
@@ -160,5 +188,18 @@ Learning and validation require no AI service.
 Append a lesson ID to `verify` or `validate` to limit runner checks.
 Author checks leave learner files and progress alone.
 
+For scripts and AI authoring, add `--json` to `doctor`, `review`,
+`verify`, `validate`, `check`, `complete` or `lint`. The command emits a
+single object with a status, summary, diagnostics and captured output.
+Batch reports include individual `results`. Exit codes are 0 for success,
+1 for an unmet exercise or validation expectation and 2 for a tool,
+setup or command error.
+
+```sh
+./orrery asm validate budget --json
+./orrery js-ts --runner bun check budget --json
+```
+
 [plan]: workshops/js-ts/curriculum.md
 [format]: .agents/skills/author-workshop/references/format.md
+[protocol]: .agents/skills/author-workshop/references/format.md#runner-protocol

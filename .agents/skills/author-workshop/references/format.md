@@ -17,7 +17,7 @@ The learner predicts the result of reading a log, then repairs a counter.
 {
   "$schema": "../../schema/workshop.schema.json",
   "schema_version": 1,
-  "runner_protocol": 1,
+  "runner_protocol": 2,
   "title": "Night log",
   "audience": "Programmers learning JavaScript arrays.",
   "prerequisites": ["Read functions and simple loops."],
@@ -186,19 +186,72 @@ as `v24.0.1` or `1.5.0`. Use `-r <name>` to select one explicitly.
   shortcut `key`. Reserve **i** for guides. Each demo has a matching
   `demos/<name>/` directory. Give it an independent example and check.
 
-For a new runner, use protocol 1. Orrery executes the configured argument
-array from the repository root and appends five arguments in order.
+## Runner protocol
 
-1. Action (`check`, `run`, `lint`, `demo` or `check-demo`).
+Use `runner_protocol: 2` for new workshops. Orrery sets
+`ORRERY_PROTOCOL` to the declared version and runs the command directly
+from the repository root, appending five arguments in order.
+
+1. Action (`doctor`, `check`, `run`, `lint`, `demo` or `check-demo`).
 2. Workshop root relative to the repository.
 3. Lesson folder name or demo name.
 4. Staged lesson directory or tracked demo directory.
 5. Variant (`work`, `solution`, `starter`, `wrong` or `variants/<name>`).
 
 Use the supplied directory. The `solution` variant also covers demos and
-self-assessed examples. Return zero on success, print actionable errors
-on failure and keep checks noninteractive. A demo check must finish
-without opening a UI. Keep technology-specific details in the runner.
+self-assessed examples. Keep `run` and `demo` interactive with ordinary
+stdout and stderr. All other actions finish without user input or a UI.
+
+For `doctor` the five arguments are `doctor ROOT RUNNER ROOT work`.
+Probe the toolchain offline without running exercises or installing
+dependencies. Report component versions, missing tools and setup hints.
+Include an `actions` array listing the supported actions other than
+`doctor`. Every workshop needs `check` and `run`. Include `lint` when
+enabled and both demo actions for a workshop with demos. Orrery checks
+the first usable runner in manifest order. Explicit overrides disable
+fallback. The doctor probe has a ten-second timeout.
+
+For each noninteractive action, write one UTF-8 JSON object to stdout
+matching the [result schema][result]. Keep the full transcript in
+`output`. Use one-based positions and paths relative to the exercise.
+Keep codes stable, use a short teaching message and supply string values
+for `expected` and `actual` when useful. For example, a rejected answer
+could produce this result and exit with code 1.
+
+```json
+{
+  "protocol": 2,
+  "status": "failed",
+  "summary": "Count repeated targets separately.",
+  "diagnostics": [{
+    "severity": "error",
+    "code": "log.count",
+    "message": "Count repeated targets separately.",
+    "file": "src/count.mjs",
+    "line": 3,
+    "expected": "2",
+    "actual": "1",
+    "hint": "What happens if both observations name Vega?"
+  }],
+  "output": "Two observations of Vega produced one entry."
+}
+```
+
+- Exit 0 with `passed`. Do not include error diagnostics.
+- Exit 1 with `failed` for an exercise or lint failure.
+- Exit 2 with `error` for a setup, runner or package problem.
+
+Both failure statuses require a diagnostic. Only `failed` can satisfy a
+negative example. Match the expected substring in the summary or a
+diagnostic message. Text in `output` alone cannot satisfy the check.
+Malformed responses and inconsistent exits are runner errors.
+
+Protocol 1 remains available for existing runners. It uses the original
+five arguments and plain output. Orrery checks executable availability
+and the optional minimum version without invoking `doctor`. Validation
+matches failure text against the combined output for these runners.
+
+[result]: ../../../../schema/runner-result.schema.json
 
 ## Author commands
 
@@ -210,3 +263,7 @@ without opening a UI. Keep technology-specific details in the runner.
 - Omit the ID on `verify` or `validate` to include all lessons and demos.
   These commands stage answers under `build/workshops/<slug>/`. Learner
   commands such as `check` and `complete` use `local/workshops/<slug>/`.
+- `--json` adds command and workshop context to the runner result.
+  Inspect `runners` and `selected` for a workshop's doctor report.
+  Batch commands group their results under `results`. Each lesson's
+  validation report contains its variant results with a `matched` flag.
