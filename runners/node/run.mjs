@@ -16,7 +16,21 @@ if (!bun && Number(process.versions.node.split(".")[0]) < 24)
     fail("Use Node.js 24 or later.");
 
 process.chdir(folder);
-const files = readdirSync(".");
+function inputs(dir = ".") {
+    const files = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name.startsWith("."))
+            continue;
+        const path = dir === "." ? entry.name : dir + "/" + entry.name;
+        if (entry.isFile())
+            files.push(path);
+        else if (entry.isDirectory() && !["node_modules", "build", "dist"].includes(entry.name))
+            files.push(...inputs(path));
+    }
+    return files;
+}
+
+const files = inputs();
 const browser = files.includes("index.html");
 
 function execute(args, options = {}) {

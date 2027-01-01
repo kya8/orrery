@@ -1,9 +1,9 @@
 #include "lessons.hpp"
+#include "files.hpp"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 
 #include <algorithm>
 #include <cstdint>
@@ -124,15 +124,6 @@ QStringList Lesson::edit_paths(int index) const
     return paths;
 }
 
-Sources snapshot(const Lesson &item)
-{
-    const QDir folder(item.folder());
-    Sources files;
-    for (const auto &name : folder.entryList(QDir::Files | QDir::NoSymLinks))
-        files.emplace(name, contents(folder.filePath(name)));
-    return files;
-}
-
 QByteArray fingerprint(const Lesson &item)
 {
     QByteArray digest;
@@ -145,18 +136,27 @@ QByteArray fingerprint(const Lesson &item)
 bool passed(const Lesson &item)
 {
     const auto path = progress_path(item);
-    if (!QFileInfo(path).size())
-        return false;
     try {
+        require_safe_path(path);
+        if (!QFileInfo(path).size() || !changed_support(item).empty())
+            return false;
         const auto digest = fingerprint(item);
-        auto saved = contents(path).trimmed().split('\n');
-        // Older cksum records include the workspace path and may be grouped
-        // by extension. Only the file names within this lesson matter.
+        const auto record = contents(path);
+        if (record == digest)
+            return true;
+
+        // Earlier versions included the full workspace prefix and grouped
+        // files by extension. Keep directories inside the lesson significant.
+        auto saved = record.trimmed().split('\n');
+        const auto current = item.folder().toUtf8() + "/";
+        const auto old = "local/exercises/" + item.name.toUtf8() + "/";
         for (auto &line : saved) {
-            if (const auto slash = line.lastIndexOf('/'); slash >= 0) {
-                const auto space = line.lastIndexOf(' ', slash);
-                line.remove(space + 1, slash - space);
-            }
+            const auto start = line.indexOf(' ', line.indexOf(' ') + 1) + 1;
+            const auto name = QByteArrayView(line).sliced(start);
+            if (name.startsWith(current))
+                line.remove(start, current.size());
+            else if (name.startsWith(old))
+                line.remove(start, old.size());
         }
         return !digest.isEmpty() && std::ranges::is_permutation(saved, digest.trimmed().split('\n'));
     } catch (const std::runtime_error &) {
@@ -167,65 +167,16 @@ bool passed(const Lesson &item)
 
 void record_progress(const Lesson &item, const QByteArray &digest)
 {
-    if (!QDir().mkpath(item.local + "/progress"))
-        throw std::runtime_error("Cannot create the progress folder.");
-    QSaveFile file(progress_path(item));
-    if (!file.open(QIODevice::WriteOnly) || file.write(digest) != digest.size() || !file.commit())
-        throw std::runtime_error((file.fileName() + ": " + file.errorString()).toStdString());
+    save_file(progress_path(item), digest);
 }
 
 void clear_progress(const Lesson &item)
 {
-    QFile file(progress_path(item));
+    const auto path = progress_path(item);
+    require_safe_path(path);
+    QFile file(path);
     if (file.exists() && !file.remove())
         throw std::runtime_error((file.fileName() + ": " + file.errorString()).toStdString());
-}
-
-namespace {
-
-void copy_inputs(const Lesson &item, const QString &folder, const QString &variant, bool overwrite)
-{
-    if (!QDir().mkpath(folder))
-        throw std::runtime_error(("Cannot create " + folder).toStdString());
-    for (const auto &name : item.inputs) {
-        const auto target = folder + "/" + name;
-        if (!overwrite && QFileInfo::exists(target))
-            continue;
-        const auto wrong = item.source + "/wrong/" + name;
-        QString source = item.source + "/" + name;
-        if (variant == "wrong" && QFileInfo::exists(wrong))
-            source = wrong;
-        else if ((variant == "solution" || variant == "wrong") && item.files.contains(name))
-            source = item.source + "/solution/" + name;
-
-        const auto data = contents(source);
-        if (QFileInfo::exists(target) && contents(target) == data)
-            continue;
-        QSaveFile file(target);
-        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
-            throw std::runtime_error((target + ": " + file.errorString()).toStdString());
-    }
-}
-
-} // namespace
-
-void stage(const Lesson &item, bool reset)
-{
-    copy_inputs(item, item.folder(), "work", reset);
-    if (reset)
-        clear_progress(item);
-}
-
-void stage_answer(const Lesson &item, const QString &folder, const QString &variant)
-{
-    // Reconcile generated answers only. A deleted check must never run from
-    // an earlier validation. Starter resets always preserve extra user files.
-    QDir destination(folder);
-    for (const auto &file : destination.entryList(QDir::Files)) {
-        if (!item.inputs.contains(file) && !destination.remove(file))
-            throw std::runtime_error(("Cannot remove stale " + destination.filePath(file)).toStdString());
-    }
-    copy_inputs(item, folder, variant, true);
 }
 
 QString diff(const Lesson &item)
@@ -233,6 +184,7 @@ QString diff(const Lesson &item)
     QStringList output;
     for (const auto &file : item.files) {
         const auto local = item.folder() + "/" + file;
+        require_safe_path(local);
         const auto reference = item.source + "/solution/" + file;
         const auto before = lines(local), after = lines(reference);
         if (before != after) {

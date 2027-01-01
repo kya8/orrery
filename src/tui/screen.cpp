@@ -117,6 +117,8 @@ QString header(Screen &ui, int width)
     if (width >= 65 && row.remaining() >= label_width + 15) {
         if (ui.browsing())
             row.add("    /  Lessons", Tone::cyan);
+        else if (ui.active().confirm)
+            row.add("    ○ Explore", Tone::cyan);
         else
             row.add(ui.watching ? "    ● Watching" : "    ○ Reading", ui.watching ? Tone::green : Tone::muted);
         if (!ui.browsing() && !ui.preview_key.isEmpty() && width >= 90 && row.remaining() >= label_width + 13) {
@@ -187,14 +189,14 @@ QStringList course_rows(Screen &ui, int width, int height)
         Row row(width, selected ? Paper::selected : Paper::rail);
         row.add(selected ? "▌" : " ", Tone::cyan, true);
         row.add(item.passed ? " ✓ " : selected ? " › " : "   ", item.passed ? Tone::green : Tone::bright, true);
-        row.add(item.id() + "  ", selected ? Tone::bright : Tone::faint);
+        row.add(item.number + "  ", selected ? Tone::bright : Tone::faint);
         auto label = item.title;
         if (!item.short_title.isEmpty() && cell_width(label) >= row.remaining())
             label = item.short_title;
         row.add(label, selected ? Tone::bright : Tone::text, selected);
         if (ui.browsing() && width >= 80) {
             row.pad(width - 32);
-            row.add(item.files.join("  "), selected ? Tone::bright : Tone::muted);
+            row.add(item.confirm ? item.activity : item.files.join("  "), selected ? Tone::bright : Tone::muted);
         }
         lines << row.finish();
     }
@@ -277,12 +279,16 @@ std::vector<Line> content(const Screen &ui, int width)
     const auto &item = ui.active();
     switch (ui.page) {
     case Page::lesson: return markdown(item.reading, width);
-    case Page::task: return markdown(item.task, width);
+    case Page::task: return markdown("## Goal\n" + item.objective + "\n\n" + item.task, width);
     case Page::hints: return markdown(item.hints, width);
     case Page::output: return log_lines(ui.output, width, false);
     case Page::diff: return log_lines(ui.diff, width, true);
     case Page::help: {
-        QString actions;
+        QString actions = item.confirm
+            ? "- **r** runs the example. **Enter** confirms you completed the activity.\n"
+            : "- **e** opens the files in your editor. Save and close to return.\n"
+              "- **Enter** checks your code. **r** runs your version. **s** runs the solution. Press again to stop.\n"
+              "- **d** compares your files with the solution.\n";
         if (!ui.course.docs.empty())
             actions += "- **i** opens Docs. Pick a guide with Enter. **Esc** goes back.\n";
         for (const auto &demo : ui.course.demos)
@@ -294,11 +300,9 @@ std::vector<Line> content(const Screen &ui, int width)
             "- Scroll with the mouse wheel. Click a lesson, tab, file or footer control to open it.\n"
             "- **↑ ↓** or **k j** scroll. **PgUp PgDn** move a page. **Home End** jump.\n"
             "- **← →** switch lessons. **l** shows all lessons. **n** finds the next unfinished lesson.\n"
-            "- **Tab** cycles pages. **1–5** jump to a page. **Esc** returns to the lesson.\n"
+            "- **Tab** cycles pages. Number keys jump to a page. **Esc** returns to the lesson.\n"
             "## Practice\n"
-            "- **e** edits the listed files in your editor. Save and close to return.\n"
-            "- **Enter** checks your code. **r** runs your version. **s** runs the solution. Press again to stop.\n"
-            "- **t** shows the task. **h** opens hints. **o** shows output. **d** compares with the solution.\n"
+            "- **t** shows the task. **h** opens hints. **o** shows output.\n"
             "- **x** asks before resetting this lesson.\n"
             + actions + "- **?** closes this guide. **q** quits the workshop.", width);
     }
@@ -356,11 +360,11 @@ QString shortcuts(Screen &ui, int width, int y)
             key("i", "Docs", "i");
         if (room >= 74)
             key("h", "Hints", "h");
-        if (room >= 64)
+        if (room >= 64 && !ui.active().confirm)
             key("e", "Edit", "e");
         if (room >= 57)
             key("r", "Run", "r");
-        key("↵", "Check", "\r");
+        key("↵", ui.active().confirm ? "Done" : "Check", "\r");
         if (room >= 94)
             key("Tab", "Page", "\t");
         key("?", "Keys", "?");
@@ -505,8 +509,11 @@ QStringList Screen::render(QSize size)
                 if (y == 0)
                     row.add(course.docs[docs->cursor].title, Tone::bright, true);
             } else if (!docs && y == int(roomy)) {
-                row.add(item.id() + "   ", Tone::cyan, true);
+                row.add(item.number + "   ", Tone::cyan, true);
                 row.add(item.title, Tone::bright, true);
+            } else if (!docs && y == int(roomy) + 1 && item.confirm) {
+                row.add("Explore  ·  ", Tone::cyan, true);
+                row.add(item.objective, Tone::text);
             } else if (!docs && y == int(roomy) + 1) {
                 const int start = row.column();
                 row.add("Edit ", Tone::muted, true);
@@ -527,7 +534,7 @@ QStringList Screen::render(QSize size)
                     row.add("Keyboard shortcuts   ·   Esc to return", Tone::cyan, true);
                     controls.push_back({{side + start, y + 1, row.column() - start, 1}, "\033"});
                 }
-                for (int i = 0; page != Page::help && i < int(labels.size()); ++i) {
+                for (int i = 0; page != Page::help && i < int(labels.size()) - int(item.confirm); ++i) {
                     const bool selected = i == int(page);
                     const QString label = QString::number(i + 1) + " " + labels[i];
                     const int start = row.column();
@@ -577,7 +584,7 @@ QStringList Screen::render(QSize size)
         if (docs->reading && message.remaining() >= 20)
             message.add(QString("    Line %1").arg(docs->scroll + 1), Tone::cyan);
     } else if (browsing()) {
-        message.add("  " + course.lessons[cursor].id() + "   ", Tone::cyan, true);
+        message.add("  " + course.lessons[cursor].number + "   ", Tone::cyan, true);
         message.add(course.lessons[cursor].title, Tone::bright, true);
     } else {
         message.add("  ● " + status + "   ", accent, true);

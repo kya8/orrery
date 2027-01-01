@@ -1,12 +1,11 @@
+#include "commands.hpp"
 #include "runner.hpp"
 #include "tui/job.hpp"
 #include "tui/terminal.hpp"
 #include "tui/workshop.hpp"
 
-#include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QEventLoop>
-#include <QRegularExpression>
 #include <QTextStream>
 #include <QTimer>
 
@@ -15,6 +14,7 @@
 #include <cstdio>
 #include <exception>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 namespace {
@@ -38,14 +38,17 @@ Commands
   edit [id]               Open your files in VISUAL or EDITOR
   watch [id]              Check on save, stopping after a specified lesson
   check [id|all]          Check your work and record progress
+  complete id             Confirm a self-assessed activity after exploring it
   run [id]                Run your version
   lint [id]               Run the lesson's static checks when supported
   solution [id]           Run the reference answer in isolation
   diff [id]               Compare your work with the reference answer
+  refresh [id]            Update checks and support files, keeping your edits
   reset [id|all]          Restore starters (only reset all prompts first)
   demo [name]             Launch the first demo or choose one by name
   verify [id]             Check reference answers and demos
-  validate [id]           Also check expected starter and wrong-answer failures
+  review                  Inspect the workshop without invoking a runner
+  validate [id]           Review the workshop and test starters and variants
 
 Options
   -r, --runner NAME       Override ORRERY_RUNNER and automatic discovery
@@ -55,8 +58,8 @@ Options
 
 A workshop on the command line overrides ORRERY_WORKSHOP. With no runner
 specified, Orrery uses the first compatible one in the workshop's list.
-Omit the lesson number for the first unfinished lesson. For verify and
-validate, omitting the number checks the whole workshop.
+Use a lesson number or stable id (e.g. js-ts show budget). Omit the id
+for the first unfinished lesson or for all lessons with verify and validate.
 )";
 
 void print(const QString &text, FILE *stream = stdout)
@@ -71,8 +74,13 @@ int usage(const QString &error)
     return 2;
 }
 
-bool check(const Course &course, Runner &runner, const Lesson &item)
+bool check(const Course &course, Runner &runner, const Lesson &item, bool confirm = false)
 {
+    if (const auto changed = changed_support(item); !changed.empty()) {
+        print("Support files differ. Run " + course.launcher() + " refresh " + item.id
+              + " to back up and update " + changed.join(", ") + ".\n");
+        return false;
+    }
     const auto digest = fingerprint(item);
     print("\nChecking " + item.name + " ...\n");
     if (runner.lesson(item, "check") == 0) {
@@ -80,12 +88,23 @@ bool check(const Course &course, Runner &runner, const Lesson &item)
             print("Files changed during the check. Run it again.\n");
             return false;
         }
+        if (item.confirm && !confirm && !passed(item)) {
+            print("Example works. When ready, run " + course.launcher() + " complete " + item.id + ".\n");
+            return false;
+        }
+        if (!item.confirm && item.failure.isEmpty()
+            && std::ranges::all_of(item.files, [&](const auto &file) {
+                return contents(item.folder() + "/" + file) == contents(item.source + "/" + file);
+            })) {
+            print("The example works. Try the task and save your changes before checking again.\n");
+            return false;
+        }
         record_progress(item, digest);
         print("Passed  ·  " + item.name + "\n");
         return true;
     }
     clear_progress(item);
-    print(QString("Keep going  ·  %1 hint %2\n").arg(course.launcher(), item.id()));
+    print(QString("Keep going  ·  %1 hint %2\n").arg(course.launcher(), item.number));
     return false;
 }
 
@@ -97,14 +116,17 @@ void list_docs(const Course &course)
 
 void list_lessons(const Course &course)
 {
-    print(course.title + "\n");
+    print(course.title + "  ·  " + course.audience + "\n");
+    if (!course.prerequisites.empty())
+        print("Before starting\n  " + course.prerequisites.join("\n  ") + "\n");
+    print("Goals\n  " + course.objectives.join("\n  ") + "\n");
     int count = 0;
     for (const auto &item : course.lessons) {
         if (!item.chapter.isEmpty())
             print("\n  " + item.chapter + "\n");
         const bool done = passed(item);
         count += done;
-        print(QString("  [%1]  %2 · %3\n").arg(done ? "x" : " ", item.id(), item.title));
+        print(QString("  [%1]  %2 · %3  (%4)\n").arg(done ? "x" : " ", item.number, item.title, item.id));
     }
     print(QString("\n  %1 / %2 passed   ·   %3 watch to continue\n\n")
               .arg(count).arg(course.lessons.size()).arg(course.launcher()));
@@ -115,8 +137,11 @@ void list_lessons(const Course &course)
 
 void show(const Course &course, const Lesson &item)
 {
-    print(item.reading + "\nEdit in " + item.folder() + "/\n  " + item.files.join("\n  ")
-          + QString("\n\n%1 run %2   ·   %1 hint %2   ·   %1 check %2\n").arg(course.launcher(), item.id()));
+    print(item.reading + "\nGoal  ·  " + item.objective + "\n");
+    if (!item.confirm)
+        print("Edit in " + item.folder() + "/\n  " + item.files.join("\n  ") + "\n");
+    print(QString("\n%1 run %2   ·   %1 hint %2   ·   %1 %3 %2\n")
+              .arg(course.launcher(), item.id, item.confirm ? "complete" : "check"));
     if (!course.docs.empty())
         print(course.launcher() + " docs  ·  Companion guides\n");
 }
@@ -242,6 +267,8 @@ int watch(const Course &course, Runner &runner, std::vector<Lesson>::const_itera
             continue;
         stage(*it);
         show(course, *it);
+        if (it->confirm)
+            return 0;
         while (true) {
             const auto before = snapshot(*it);
             if (check(course, runner, *it))
@@ -256,34 +283,33 @@ int watch(const Course &course, Runner &runner, std::vector<Lesson>::const_itera
     return 0;
 }
 
-int execute(Course course, const QString &requested, const QString &command,
-            const QString &number, bool interactive)
+int execute(Course course, const QString &requested, const Action &action, bool interactive)
 {
+    const auto &[command, index, all] = action;
     const auto &lessons = course.lessons;
     const bool verify = command == "verify" || command == "validate";
+    if (command == "review" || command == "validate") {
+        review_course(course);
+        print("Workshop review passed  ·  " + course.name + "\n");
+        if (command == "review")
+            return 0;
+    }
     if (!requested.isEmpty() && !course.runner_names().contains(requested))
         return usage("Unknown runner '" + requested + "' for " + course.name
                      + ". Choose " + course.runner_names().join(" or ") + ".");
 
     // Keep reading and file management available even before runtime setup.
     if (command == "docs") {
-        if (course.docs.empty())
-            return usage("No guides available for " + course.name + ".");
-        const auto doc = std::ranges::find(course.docs, number, &Guide::name);
-        if (!number.isEmpty() && doc == course.docs.end())
-            return usage("Unknown guide '" + number + "'. Try " + course.launcher() + " docs.");
-        const int index = number.isEmpty() ? -1 : int(doc - course.docs.begin());
         if (interactive)
             return run_workshop(std::move(course), command, index);
         if (index < 0) {
             print(course.title + "  ·  Docs\n\n");
             list_docs(course);
         } else {
-            print(doc->reading);
+            print(course.docs[index].reading);
         }
         return 0;
     }
-    const int index = number.isEmpty() ? -1 : number.toInt() - 1;
     const QStringList reading{"show", "lessons", "hint"};
     if (reading.contains(command)) {
         course.use_runner(requested);
@@ -294,21 +320,26 @@ int execute(Course course, const QString &requested, const QString &command,
             return 0;
         }
     }
-    if (command == "reset" && number == "all")
+    if (command == "reset" && all)
         return reset_all(lessons);
 
-    const bool all = (command == "check" && number == "all")
-                  || (verify && (number.isEmpty() || number == "all"));
     auto it = lessons.end();
     if (command != "demo" && !all) {
-        it = number.isEmpty() ? std::ranges::find(lessons, false, &Lesson::passed)
-                              : lessons.begin() + index;
+        it = index < 0 ? std::ranges::find(lessons, false, &Lesson::passed) : lessons.begin() + index;
         if (it == lessons.end() && !(interactive && command == "watch")) {
             print("All lessons passed. Revisit a lesson by number.\n");
             return 0;
         }
+        if (index < 0 && it != lessons.end())
+            require_available(*it, command);
         if (command == "hint") {
             print(it->hints);
+            return 0;
+        }
+        if (command == "refresh") {
+            const auto folder = refresh_support(*it);
+            print(folder.isEmpty() ? "Support files are current.\n"
+                                   : "Updated support files. Previous copies saved in " + folder + "/\n");
             return 0;
         }
         if (command == "reset") {
@@ -328,23 +359,17 @@ int execute(Course course, const QString &requested, const QString &command,
             }
             return 0;
         }
-        if (command == "lint" && !it->lint)
-            return usage("This lesson has no lint command.");
     }
 
     Runner runner(course, requested);
     if (interactive && (command == "watch" || command == "tui"))
         return run_workshop(std::move(course), command, index);
-    if (command == "demo") {
-        for (const auto &demo : course.demos)
-            if (number.isEmpty() || demo.name == number)
-                return runner.demo(demo);
-        return usage("No such demo. Try " + course.launcher() + " lessons.");
-    }
+    if (command == "demo")
+        return runner.demo(course.demos[index]);
     if (all)
         return check_all(course, runner, command);
     if (command == "watch")
-        return watch(course, runner, it, !number.isEmpty());
+        return watch(course, runner, it, index >= 0);
 
     const auto &item = *it;
     if (verify)
@@ -353,18 +378,15 @@ int execute(Course course, const QString &requested, const QString &command,
         return runner.lesson(item, "run", "solution");
 
     stage(item);
-    if (command == "check")
-        return check(course, runner, item) ? 0 : 1;
+    if (command == "check" || command == "complete")
+        return check(course, runner, item, command == "complete") ? 0 : 1;
     return runner.lesson(item, command);
 }
 
 int dispatch(const QStringList &arguments)
 {
     QCommandLineParser parser;
-    parser.addOption({{"h", "help"}, "Show help."});
-    parser.addOption({{"V", "version"}, "Print the version."});
-    parser.addOption({{"r", "runner"}, "Select a runner.", "name"});
-    parser.addOption({"plain", "Use plain text."});
+    configure_parser(parser);
     if (!parser.parse(arguments))
         return usage(parser.errorText() + " Try 'orrery --help'.");
     auto args = parser.positionalArguments();
@@ -380,11 +402,8 @@ int dispatch(const QStringList &arguments)
         return args.size() == 1 ? list_workshops() : usage("Usage: orrery workshops");
 
     const bool interactive = !parser.isSet("plain") && Terminal::interactive();
-    const QStringList commands{"lessons", "docs", "show", "hint", "edit", "watch", "check", "run", "lint",
-                               "solution", "diff", "reset", "demo", "verify", "validate"};
-    static const QRegularExpression digits{"^[0-9]+$"};
     QString name = qEnvironmentVariable("ORRERY_WORKSHOP");
-    if (!args.empty() && !commands.contains(args.first()) && !digits.match(args.first()).hasMatch())
+    if (!args.empty() && workshop_argument(args.first()))
         name = args.takeFirst();
 
     const auto requested = parser.isSet("runner") ? parser.value("runner") : qEnvironmentVariable("ORRERY_RUNNER");
@@ -411,29 +430,8 @@ int dispatch(const QStringList &arguments)
         course = load_course(name);
     }
 
-    const auto &lessons = course.lessons;
-    const bool shortcut = !args.empty() && digits.match(args.first()).hasMatch();
-    QString command;
-    if (args.empty())
-        command = interactive ? "watch" : "show";
-    else if (shortcut)
-        command = interactive ? "tui" : "show";
-    else
-        command = args.takeFirst();
-    if (!shortcut && !commands.contains(command))
-        return usage("Unknown command '" + command + "'. Try 'orrery --help'.");
-    if (args.size() > 1 || (command == "lessons" && !args.empty()))
-        return usage("Unexpected argument '" + args.last() + "'. Try 'orrery --help'.");
-
-    const auto number = args.value(0);
-    const bool verify = command == "verify" || command == "validate";
-    const bool batch = number == "all" && (command == "check" || command == "reset" || verify);
-    if (!args.empty() && !batch && command != "demo" && command != "docs"
-        && (!digits.match(number).hasMatch() || number.size() > 2 || number.toInt() < 1
-            || number.toInt() > int(lessons.size())))
-        return usage("Choose a lesson from 01 to " + lessons.back().id() + ".");
-
-    return execute(std::move(course), requested, command, number, interactive);
+    const auto action = parse_action(course, args, interactive);
+    return execute(std::move(course), requested, action, interactive);
 }
 
 } // namespace
@@ -444,6 +442,8 @@ int main(int argc, char *argv[])
     std::setlocale(LC_CTYPE, "");
     try {
         return dispatch(app.arguments());
+    } catch (const std::invalid_argument &error) {
+        return usage(QString::fromUtf8(error.what()));
     } catch (const std::exception &error) {
         print(QString::fromUtf8(error.what()) + "\n", stderr);
         return 1;

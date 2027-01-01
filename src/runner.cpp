@@ -7,7 +7,6 @@
 #include <QTextStream>
 #include <QVersionNumber>
 
-#include <algorithm>
 #include <stdexcept>
 
 namespace {
@@ -88,14 +87,17 @@ int Runner::lesson(const Lesson &item, const QString &action, const QString &var
 {
     auto folder = item.folder();
     if (variant != "work") {
-        const auto tree = variant == "wrong" ? variant : variant + "s";
+        const bool overlay = variant.startsWith("variants/");
+        const auto tree = overlay ? "variants/" + item.id + "/" + variant.section('/', 1)
+                                  : variant == "wrong" ? variant : variant + "s";
         const auto base = course_.build_root() + "/" + tree + "/answers/";
         // Some build systems configure all targets together. Supply a complete
         // isolated source tree before the first invocation for each variant.
-        if (!staged_.contains(variant)) {
+        if (!staged_.contains(tree)) {
             for (const auto &other : course_.lessons)
-                stage_answer(other, base + other.name, variant);
-            staged_ << variant;
+                stage_answer(other, base + other.name,
+                             overlay && other.id != item.id ? "solution" : variant);
+            staged_ << tree;
         }
         folder = base + item.name;
     }
@@ -108,40 +110,8 @@ int Runner::demo(const Demo &item, bool check) const
                    course_.root() + "/demos/" + item.name, "solution"});
 }
 
-namespace {
-
-// Check the inline commands a learner is invited to copy, without running them.
-void check_references(const Course &course, const Lesson &item)
-{
-    const QRegularExpression command("`" + QRegularExpression::escape(course.launcher())
-                                     + R"( ([a-z]+) ([^\s`]+)`)");
-    const QStringList numbered{"edit", "show", "watch", "check", "hint", "run", "lint", "diff",
-                               "reset", "solution", "verify", "validate"};
-    const QStringList batch{"check", "verify", "validate", "reset"};
-    const auto text = item.reading + "\n" + item.hints;
-    for (const auto &match : command.globalMatch(text)) {
-        const auto action = match.captured(1), target = match.captured(2);
-        if (action == "demo" && std::ranges::find(course.demos, target, &Demo::name) != course.demos.end())
-            continue;
-        if (action == "docs" && std::ranges::find(course.docs, target, &Guide::name) != course.docs.end())
-            continue;
-        if (target == "all" && batch.contains(action))
-            continue;
-        static const QRegularExpression number{"^[0-9]{1,2}$"};
-        const int id = target.toInt();
-        if (numbered.contains(action) && number.match(target).hasMatch() && id > 0
-            && id <= int(course.lessons.size()) && (action != "lint" || course.lessons[id - 1].lint))
-            continue;
-        throw std::runtime_error((item.name + " has an invalid command: " + match.captured()).toStdString());
-    }
-}
-
-} // namespace
-
 bool Runner::verify(const Lesson &item, bool validate)
 {
-    if (validate)
-        check_references(course_, item);
     QTextStream out(stdout);
     const auto check = [&](const QString &variant, const QString &failure = {}) {
         QByteArray log;
@@ -150,7 +120,7 @@ bool Runner::verify(const Lesson &item, bool validate)
         if (failure.isEmpty() ? status == 0 : (status != 0 && output.contains(failure)))
             return true;
 
-        out << item.name << " (" << variant << ") ";
+        out << "\n" << item.name << " (" << variant << ") ";
         if (failure.isEmpty())
             out << "failed";
         else if (status == 0)
@@ -164,14 +134,17 @@ bool Runner::verify(const Lesson &item, bool validate)
     out << "Checking " << item.name << " … " << Qt::flush;
     if (!check("solution"))
         return false;
-    if (validate && !check("starter", item.failure))
-        return false;
-    const bool wrong = validate && !item.wrong_failure.isEmpty();
-    if (wrong && !check("wrong", item.wrong_failure))
-        return false;
-    out << "solution passed";
-    if (validate)
-        out << (wrong ? ", starter and wrong answer rejected" : ", starter rejected");
+    out << (item.confirm ? "example passed" : "solution passed");
+    if (validate && !item.confirm) {
+        if (!check("starter", item.failure))
+            return false;
+        out << (item.failure.isEmpty() ? ", starter passed" : ", starter rejected");
+        for (const auto &variant : item.variants) {
+            if (!check(variant.path, variant.failure))
+                return false;
+            out << ", " << variant.path << (variant.failure.isEmpty() ? " passed" : " rejected");
+        }
+    }
     out << Qt::endl;
     return true;
 }

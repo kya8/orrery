@@ -93,7 +93,7 @@ int dispatch(const QStringList &args)
                             "--log-level=WARNING", "-DWORKSHOP_DIR:PATH=" + QDir(course).absolutePath()};
         if (work)
             options << "-DWORKSHOP_WORKSPACE:PATH=" + QFileInfo(folder).absolutePath();
-        if (work || variant == "starter" || variant == "wrong")
+        if (work || variant == "starter" || variant == "wrong" || variant.startsWith("variants/"))
             options << "-DWORKSHOP_PRESTAGED=ON";
         if (run("cmake", options))
             return 1;

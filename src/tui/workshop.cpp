@@ -29,6 +29,8 @@ QString diagnosis(const QString &log)
 {
     const auto lines = log.split('\n');
     for (const auto &line : lines) {
+        if (line.startsWith("The example works.") || line.startsWith("Support files differ."))
+            return line;
         if (line.startsWith("FAIL!"))
             return line.section("() ", -1).trimmed();
         if (line.trimmed().startsWith("AssertionError"))
@@ -134,6 +136,8 @@ public:
                 page(Page::output);
             if (code || status != QProcess::NormalExit)
                 message("Run failed", diagnosis(ui_.output), Tone::red);
+            else if (shortcut == "r" && ui_.active().confirm)
+                message("Run finished", "Compare your prediction with the output. Press Enter when done.", Tone::cyan);
             else
                 message("Run finished", "Press r to run your version again.", Tone::cyan);
             draw();
@@ -250,7 +254,7 @@ private:
         ui_.scroll = 0;
         page(Page::lesson);
         const auto &item = ui_.active();
-        ui_.output = "Press Enter to run the checks.";
+        ui_.output = item.confirm ? "Press r to run the example." : "Press Enter to run the checks.";
         try {
             stage(item);
             sources_ = snapshot(item);
@@ -261,8 +265,13 @@ private:
             draw();
             return;
         }
-        if (item.passed && !once_) {
+        if (item.confirm) {
+            message(item.passed ? "Completed" : "Explore", "Press r to run. Press Enter when you are done.",
+                    item.passed ? Tone::green : Tone::cyan);
+        } else if (item.passed && !once_) {
             message("Passed", "Edit a file or press Enter to check again.", Tone::green);
+        } else if (item.failure.isEmpty()) {
+            message("Experiment", "Press r to run the example, then try the task.", Tone::cyan);
         } else if (ui_.watching) {
             message("Ready", "Preparing checks…", Tone::cyan);
             debounce_.start(220);
@@ -295,7 +304,7 @@ private:
         ui_.course.lessons[ui_.current].passed = false;
         if (ui_.page == Page::diff)
             page(Page::diff);
-        if (ui_.watching) {
+        if (ui_.watching && !ui_.active().confirm) {
             message("Saved", "Checking your changes…", Tone::cyan);
             debounce_.start(220);
         }
@@ -313,7 +322,8 @@ private:
             return;
         }
         if (job_.state() != QProcess::NotRunning) {
-            debounce_.start(300);
+            if (!ui_.active().confirm)
+                debounce_.start(300);
             return;
         }
         debounce_.stop();
@@ -324,9 +334,9 @@ private:
             ui_.scroll = 0;
         if (command == "check")
             ui_.watching = true;
-        ui_.output = QString("Running %1 %2 %3 …").arg(ui_.course.launcher(), command, ui_.active().id());
+        ui_.output = QString("Running %1 %2 %3 …").arg(ui_.course.launcher(), command, ui_.active().id);
         message(command == "lint" ? "Linting" : "Checking", ui_.output, Tone::cyan);
-        job_.start(QCoreApplication::applicationFilePath(), ui_.course.arguments() << command << ui_.active().id());
+        job_.start(QCoreApplication::applicationFilePath(), ui_.course.arguments() << command << ui_.active().id);
         draw();
     }
 
@@ -484,11 +494,13 @@ private:
             advance_ = once_ = false;
             open(key == "n" ? unfinished() : ui_.current + (key == "\033[C" ? 1 : -1));
         } else if (enter) {
-            check();
+            check(ui_.active().confirm ? "complete" : "check");
+        } else if (ui_.active().confirm && (key == "e" || key == "d" || key == "s" || key == "5")) {
+            message("Explore", "This activity has no answer files. Press r to run it.", Tone::cyan);
         } else if (key == "e") {
             edit(index);
         } else if (key == "r" || key == "s") {
-            run(key, key == "s" ? "solution" : "run", ui_.active().id());
+            run(key, key == "s" ? "solution" : "run", ui_.active().id);
         } else if (const auto demo = std::ranges::find(ui_.course.demos, key, &Demo::key);
                    demo != ui_.course.demos.end()) {
             run(key, "demo", demo->name);
@@ -497,7 +509,9 @@ private:
         } else if (key == "x") {
             ui_.confirm_reset = true;
         } else if (key == "\t" || key == "\033[Z") {
-            page(Page((int(ui_.page) + (key == "\t" ? 1 : 4)) % 5));
+            const int pages = ui_.active().confirm ? 4 : 5;
+            const int current = ui_.page == Page::help ? 0 : int(ui_.page);
+            page(Page((current + (key == "\t" ? 1 : pages - 1)) % pages));
         } else if (key.size() == 1 && key[0] >= '1' && key[0] <= '5') {
             page(Page(key[0] - '1'));
         } else if (back) {

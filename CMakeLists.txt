@@ -14,7 +14,11 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
 set(WORKSHOP_DIR "" CACHE PATH "Qt workshop to build alongside the launcher")
 add_executable(orrery
     src/main.cpp
+    src/commands.cpp
     src/course.cpp
+    src/schema.cpp
+    src/review.cpp
+    src/files.cpp
     src/lessons.cpp
     src/runner.cpp
     src/tui/workshop.cpp
@@ -24,6 +28,7 @@ add_executable(orrery
     src/tui/terminal.cpp
 )
 target_link_libraries(orrery PRIVATE Qt6::Core)
+qt_add_resources(orrery spec PREFIX "/" FILES schema/workshop.schema.json)
 target_compile_definitions(orrery PRIVATE ORRERY_VERSION="${PROJECT_VERSION}")
 if(WIN32)
     target_sources(orrery PRIVATE src/tui/terminal_windows.cpp)

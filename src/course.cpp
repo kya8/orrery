@@ -1,4 +1,6 @@
+#include "commands.hpp"
 #include "lessons.hpp"
+#include "files.hpp"
 
 #include <QDir>
 #include <QJsonArray>
@@ -7,6 +9,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace {
@@ -23,22 +26,9 @@ bool slug(const QString &value)
     return pattern.match(value).hasMatch();
 }
 
-QString field(const QJsonObject &object, const QString &key, const QString &context)
+QStringList strings(const QJsonObject &object, const QString &key)
 {
-    const auto value = object.value(key).toString().trimmed();
-    require(!value.isEmpty(), context + " needs a nonempty '" + key + "'.");
-    return value;
-}
-
-QStringList strings(const QJsonObject &object, const QString &key, const QString &context)
-{
-    QStringList list;
-    for (const auto &item : object.value(key).toArray()) {
-        require(!item.toString().trimmed().isEmpty(), context + " has an invalid '" + key + "' entry.");
-        list << item.toString();
-    }
-    require(!list.empty(), context + " needs a nonempty '" + key + "' array.");
-    return list;
+    return object.value(key).toVariant().toStringList();
 }
 
 QString markdown(const QString &path)
@@ -48,53 +38,96 @@ QString markdown(const QString &path)
     return text.replace("./orrery", launcher);
 }
 
-Lesson read_lesson(const Course &course, const QJsonObject &entry)
+void read_variants(Lesson &item, const QJsonObject &entry)
 {
-    Lesson item;
-    const auto id = QString::number(course.lessons.size() + 1).rightJustified(2, '0');
-    item.name = field(entry, "name", "Lesson " + id);
-    require(id.size() == 2 && item.name.startsWith(id + "-") && slug(item.name),
-            "Expected a lesson named " + id + "-<slug>, got " + item.name);
-    item.source = course.root() + "/exercises/" + item.name;
-    item.local = "local/" + course.root();
-    if (entry.contains("chapter"))
-        item.chapter = field(entry, "chapter", item.name);
-    if (entry.contains("short_title"))
-        item.short_title = field(entry, "short_title", item.name);
-    item.failure = field(entry, "failure", item.name);
     if (entry.contains("wrong_failure"))
-        item.wrong_failure = field(entry, "wrong_failure", item.name);
-    for (const auto key : {"console", "lint"})
-        require(!entry.contains(key) || entry.value(key).isBool(), item.name + " needs a boolean " + key);
-    item.console = entry.value("console").toBool();
-    item.lint = entry.value("lint").toBool(true);
+        item.variants.push_back({"wrong", entry["wrong_failure"].toString()});
+    else
+        require(source_files(item.source + "/wrong").empty(), item.name + " needs wrong_failure.");
 
-    item.reading = markdown(item.source + "/lesson.md");
-    item.hints = markdown(item.source + "/hint.md");
-    const auto prefix = "# " + id + " · ";
-    item.title = item.reading.section('\n', 0, 0).mid(prefix.size()).trimmed();
-    require(item.reading.startsWith(prefix) && !item.title.isEmpty(),
-            item.source + "/lesson.md must start with " + prefix + "<title>");
-    static const QRegularExpression task_heading{"\n## (Your edit|Edit )"};
-    const auto start = item.reading.indexOf(task_heading);
-    require(start >= 0 && !item.reading.mid(start + 1).section('\n', 1).trimmed().isEmpty(),
-            "Missing task in " + item.source + "/lesson.md (use ## Your edit)");
-    item.task = item.reading.mid(start + 1);
+    auto files = source_files(item.source + "/variants");
+    for (const auto &value : entry["variants"].toArray()) {
+        const auto variant = value.toObject();
+        const auto name = variant["name"].toString();
+        const auto path = "variants/" + name;
+        require(std::ranges::find(item.variants, path, &Variant::path) == item.variants.end(),
+                item.name + " has a duplicate variant " + name);
+        item.variants.push_back({path, variant["failure"].toString()});
+    }
 
-    item.inputs = QDir(item.source).entryList(QDir::Files | QDir::NoSymLinks);
-    item.inputs.removeAll("lesson.md");
-    item.inputs.removeAll("hint.md");
-    item.files = strings(entry, "files", item.name);
-    auto solution = QDir(item.source + "/solution").entryList(QDir::Files | QDir::NoSymLinks);
+    for (const auto &variant : item.variants) {
+        const auto path = item.source + "/" + variant.path;
+        const auto overrides = source_files(path);
+        bool different = false;
+        for (const auto &file : overrides) {
+            require(item.files.contains(file), "Unexpected file in " + path + "/" + file);
+            if (contents(path + "/" + file) != contents(item.source + "/solution/" + file))
+                different = true;
+            if (variant.path.startsWith("variants/"))
+                files.removeOne(variant.path.section('/', 1) + "/" + file);
+        }
+        require(different, path + " must override at least one solution file.");
+    }
+    require(files.empty(), item.name + " has undeclared variant files: " + files.join(", "));
+}
+
+void read_inputs(Lesson &item, const QJsonObject &entry, const QStringList &resources)
+{
+    item.inputs = source_files(item.source, true);
+    item.files = strings(entry, "files");
+    item.shared = strings(entry, "shared");
+    auto solution = source_files(item.source + "/solution");
     for (const auto &file : item.files)
         require(item.inputs.contains(file) && solution.removeOne(file),
                 item.name + " needs a starter and solution for " + file);
     require(solution.isEmpty(), item.name + " has undeclared solution files: " + solution.join(", "));
-    const auto wrong = QDir(item.source + "/wrong").entryList(QDir::Files | QDir::NoSymLinks);
-    require(wrong.isEmpty() == item.wrong_failure.isEmpty(),
-            item.name + " must supply wrong/ and wrong_failure together.");
-    for (const auto &file : wrong)
-        require(item.files.contains(file), "Unexpected file in " + item.source + "/wrong/" + file);
+    for (const auto &file : item.shared) {
+        require(resources.contains(file), item.name + " needs shared/" + file);
+        item.inputs << file;
+    }
+    require(!item.inputs.empty(), item.name + " needs runnable inputs.");
+    QSet<QString> paths;
+    for (const auto &file : item.inputs) {
+        const auto key = file.toCaseFolded();
+        require(!paths.contains(key), item.name + " has conflicting inputs at " + file);
+        paths.insert(key);
+    }
+    for (const auto &file : item.inputs)
+        for (auto i = file.indexOf('/'); i >= 0; i = file.indexOf('/', i + 1))
+            require(!paths.contains(file.left(i).toCaseFolded()),
+                    item.name + " uses a file as a folder in " + file);
+    read_variants(item, entry);
+}
+
+Lesson read_lesson(const Course &course, const QJsonObject &entry, const QStringList &resources)
+{
+    Lesson item;
+    item.number = QString::number(course.lessons.size() + 1).rightJustified(2, '0');
+    item.id = entry["id"].toString();
+    item.name = entry["name"].toString();
+    item.source = course.root() + "/exercises/" + item.name;
+    item.local = "local/" + course.root();
+    item.chapter = entry["chapter"].toString();
+    item.short_title = entry["short_title"].toString();
+    item.activity = entry["activity"].toString();
+    item.objective = entry["objective"].toString();
+    item.failure = entry["failure"].toString();
+    item.confirm = entry["completion"] == "confirm";
+    item.console = entry["console"].toBool();
+    item.lint = entry["lint"].toBool(true);
+
+    read_inputs(item, entry, resources);
+    item.reading = markdown(item.source + "/lesson.md");
+    item.hints = markdown(item.source + "/hint.md");
+    static const QRegularExpression heading{R"(^# (?:[0-9]+ · )?(.+))"};
+    const auto title = heading.match(item.reading);
+    item.title = title.captured(1).trimmed();
+    require(!item.title.isEmpty(), item.source + "/lesson.md must start with # Title");
+    item.reading.replace(0, title.capturedLength(), "# " + item.number + " · " + item.title);
+    static const QRegularExpression hint_heading{R"(^#{1,2} [0-9]+ · )"};
+    if (const auto match = hint_heading.match(item.hints); match.hasMatch())
+        item.hints.replace(0, match.capturedLength(), "## " + item.number + " · ");
+    item.task = lesson_task(item.source + "/lesson.md", item.reading);
     item.passed = passed(item);
     return item;
 }
@@ -154,6 +187,7 @@ QStringList workshops()
 Course load_course(const QString &name)
 {
     require(workshops().contains(name), "Unknown workshop '" + name + "'. Try " + launcher + " workshops.");
+    require(workshop_argument(name), "Reserved workshop name: " + name);
     Course result;
     result.name = name;
     const auto path = result.root() + "/workshop.json";
@@ -162,25 +196,18 @@ Course load_course(const QString &name)
     require(!document.isNull(), path + ": " + error.errorString());
     require(document.isObject(), path + " must contain a JSON object.");
     const auto config = document.object();
-    result.title = field(config, "title", path);
-    for (const auto &entry : config.value("runners").toArray()) {
+    validate_manifest(config, path);
+    result.title = config["title"].toString();
+    result.audience = config["audience"].toString();
+    result.prerequisites = strings(config, "prerequisites");
+    result.objectives = strings(config, "objectives");
+    result.requirements = strings(config, "requires");
+    for (const auto &entry : config["runners"].toArray()) {
         const auto data = entry.toObject();
-        RunnerSpec spec;
-        spec.name = field(data, "name", path);
-        require(slug(spec.name) && !result.runner_names().contains(spec.name),
-                "Invalid or duplicate runner '" + spec.name + "' in " + path);
-        spec.command = strings(data, "command", path);
-        if (data.contains("minimum_version")) {
-            spec.minimum_version = field(data, "minimum_version", path);
-            static const QRegularExpression version{R"(^[0-9]+(\.[0-9]+)*$)"};
-            require(version.match(spec.minimum_version).hasMatch(),
-                    "Invalid minimum_version for " + spec.name + " in " + path);
-        }
-        result.runners.push_back(spec);
+        const auto runner = data["name"].toString();
+        require(!result.runner_names().contains(runner), path + " has duplicate runner " + runner);
+        result.runners.push_back({runner, strings(data, "command"), data["minimum_version"].toString()});
     }
-    require(!result.runners.empty(), path + " needs a nonempty runners array.");
-    if (config.contains("requires"))
-        result.requirements = strings(config, "requires", path);
 
     const QDir docs(result.root() + "/docs");
     for (const auto &file : docs.entryList({"*.md"}, QDir::Files | QDir::NoSymLinks, QDir::Name)) {
@@ -193,14 +220,13 @@ Course load_course(const QString &name)
         result.docs.push_back({id, title, reading});
     }
 
-    require(!config.contains("demos") || config.value("demos").isArray(), path + " needs a demos array.");
     QSet<QString> names;
     QByteArray reserved = "qjkglnersvxhodt";
     if (!result.docs.empty())
         reserved += 'i';
     for (const auto &entry : config.value("demos").toArray()) {
         const auto data = entry.toObject();
-        Demo demo{field(data, "name", path), field(data, "title", path), field(data, "key", path).toUtf8()};
+        Demo demo{data["name"].toString(), data["title"].toString(), data["key"].toString().toUtf8()};
         require(slug(demo.name) && !names.contains(demo.name)
                     && QDir(result.root() + "/demos/" + demo.name).exists(),
                 "Missing or duplicate demo " + demo.name);
@@ -210,8 +236,23 @@ Course load_course(const QString &name)
         reserved += demo.key;
         result.demos.push_back(demo);
     }
-    for (const auto &entry : config.value("lessons").toArray())
-        result.lessons.push_back(read_lesson(result, entry.toObject()));
-    require(!result.lessons.empty(), path + " needs a nonempty lessons array.");
+    const auto resources = source_files(result.root() + "/shared");
+    QSet<QString> ids, folders, concepts;
+    for (const auto &entry : config["lessons"].toArray()) {
+        const auto data = entry.toObject();
+        const auto id = data["id"].toString();
+        const auto folder = data["name"].toString();
+        require(!ids.contains(id), path + " has duplicate lesson id " + id);
+        require(!folders.contains(folder), path + " has duplicate lesson folder " + folder);
+        ids.insert(id);
+        folders.insert(folder);
+        for (const auto &topic : strings(data, "reinforces"))
+            require(concepts.contains(topic), id + " reinforces " + topic + " before it is introduced.");
+        for (const auto &topic : strings(data, "introduces")) {
+            require(!concepts.contains(topic), id + " reintroduces " + topic + ". Use reinforces.");
+            concepts.insert(topic);
+        }
+        result.lessons.push_back(read_lesson(result, data, resources));
+    }
     return result;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QStringList>
 
 #include <map>
@@ -12,8 +13,17 @@ inline constexpr auto launcher = ".\\orrery.ps1";
 inline constexpr auto launcher = "./orrery";
 #endif
 
+struct Variant {
+    QString path;
+    QString failure;
+};
+
 struct Lesson {
+    QString id;      // Stable manifest id.
+    QString number;  // Display position in this edition.
     QString name;
+    QString activity;
+    QString objective;
     QString chapter;
     QString title;
     QString short_title;
@@ -22,15 +32,16 @@ struct Lesson {
     QString hints;
     QStringList files;   // Editable files, also supplied by the solution.
     QStringList inputs;  // All staged files, including support code and checks.
+    QStringList shared;
     QString source;
     QString local;
     QString failure;
-    QString wrong_failure;
+    std::vector<Variant> variants;
+    bool confirm = false;
     bool console = false;
     bool lint = true;
     bool passed = false;
 
-    QString id() const { return name.left(2); }
     QString folder() const { return local + "/exercises/" + name; }
     QStringList edit_paths(int index = -1) const;
 };
@@ -56,6 +67,9 @@ struct RunnerSpec {
 struct Course {
     QString name;
     QString title;
+    QString audience;
+    QStringList prerequisites;
+    QStringList objectives;
     QStringList requirements;
     std::vector<RunnerSpec> runners;
     QString runner_name;
@@ -74,7 +88,10 @@ struct Course {
 using Sources = std::map<QString, QByteArray>;
 
 Course load_course(const QString &name);
+void validate_manifest(const QJsonObject &manifest, const QString &path);
+void review_course(const Course &course);
 QStringList workshops();
+QString lesson_task(const QString &path, const QString &text);
 QByteArray contents(const QString &path);
 Sources snapshot(const Lesson &item);
 QByteArray fingerprint(const Lesson &item);
@@ -82,5 +99,7 @@ bool passed(const Lesson &item);
 void record_progress(const Lesson &item, const QByteArray &digest);
 void clear_progress(const Lesson &item);
 void stage(const Lesson &item, bool reset = false);
+QStringList changed_support(const Lesson &item);
+QString refresh_support(const Lesson &item);
 void stage_answer(const Lesson &item, const QString &folder, const QString &variant);
 QString diff(const Lesson &item);
