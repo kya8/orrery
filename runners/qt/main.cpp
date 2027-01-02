@@ -72,7 +72,7 @@ int run_lesson(const QString &course, const QString &name, const QString &folder
         if (lesson[u"name"].toString() != name)
             continue;
         if (lesson[u"kind"].toString() != "preview")
-            return launch(build, "lesson_" + name.left(2));
+            return launch(build, "lesson_" + name.section('-', 0, 0));
         qputenv("WORKSHOP_TITLE", manifest["title"].toString().toUtf8());
         return launch(build, "preview", {folder + "/Main.qml", QDir(build + "/qml").absolutePath()});
     }
@@ -92,7 +92,7 @@ int dispatch(const QStringList &args, QByteArray *transcript)
     const auto build = demo ? root + "/solutions"
                      : work ? root + "/dev"
                             : QDir::cleanPath(folder + "/../..");
-    const auto id = name.left(2);
+    const auto id = name.section('-', 0, 0);
 
     // Re-evaluate editable build scripts even if a copy preserved an older timestamp.
     if (!QFileInfo::exists(build + "/build.ninja") ||
