@@ -1,6 +1,7 @@
 # JavaScript and TypeScript for C++ programmers
 
-[Course map](../README.md) · [Running and diagnosing lessons](tooling.md)
+[Course map](../README.md#course-map) ·
+[Running and diagnosing lessons](tooling.md)
 
 The weather station reports a temperature of zero. The dashboard shows
 “offline” and an archived reading changes when you adjust the sensor.

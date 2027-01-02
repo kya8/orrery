@@ -1,26 +1,30 @@
 # JavaScript and TypeScript
 
-Operate a telescope from the console and the browser. The course assumes
-you know C++ and starts with JavaScript modules. The examples share a
-setting with the QML course. Every lesson stands on its own.
+Operate a telescope from the console and the browser. Start with
+JavaScript modules, then use TypeScript to catch invalid calls and
+schedule observations against a deadline.
 
-Read [JavaScript and TypeScript for C++ programmers](docs/js-for-cpp.md)
-or [Running and diagnosing lessons](docs/tooling.md). Press **i** in
-the workshop or run `./orrery js-ts docs` to browse both guides.
+[JavaScript and TypeScript for C++ programmers](docs/js-for-cpp.md) ·
+[Running and diagnosing lessons](docs/tooling.md)
 
 ## Install TypeScript
 
-After [setting up Orrery](../../README.md#start-learning), install the
-compiler once with either [supported runtime](../../README.md#choose-a-runner).
-Both lockfiles pin the same version.
+After [setting up Orrery](../../README.md#start-learning), choose one
+command from the repository root. Both runtimes share the same
+[pinned compiler](../../runners/node/package.json).
 
 | Tools | Install command |
 |---|---|
-| Node.js and npm | `npm ci --prefix runners/node` |
-| Bun | `bun install --cwd runners/node --frozen-lockfile` |
+| Node.js 24+ and npm | `npm ci --prefix runners/node` |
+| Bun 1.5+ | `bun install --cwd runners/node --frozen-lockfile` |
 
-Browser examples print a local file URL. Open it in your browser and
-reload after each edit. You don't need a web server or Qt Quick.
+```sh
+./orrery js-ts doctor
+./orrery js-ts
+```
+
+Browser examples print a local file URL. Open it and reload after each
+edit. No web server is required.
 
 ## Course map
 
@@ -37,77 +41,14 @@ reload after each edit. You don't need a web server or Qt Quick.
 11. [Run the night shift](exercises/11-capstone/lesson.md) on a deadline.
 12. [Predict the camera log](exercises/event-order/lesson.md) before running.
 
-Try [Night shift](demos/night-shift/README.md) before the first lesson
-and [Pulses](demos/pulses/README.md) after the third.
+## Demos and experiments
 
-```sh
-./orrery js-ts demo night-shift
-./orrery js-ts --runner bun demo pulses
-```
+- Before lesson 01, try [Night shift](demos/night-shift/README.md)
+  with **m**. Can the clock exceed the budget when the bar is full?
+- After lesson 03, try [Pulses](demos/pulses/README.md) with **b**.
+  Predict the order of the log, then compare Node.js and Bun.
+- For lesson 10, compare [test discovery and watch mode][scripts].
+  After the capstone, [bundle the shift with Bun][bundle].
 
-## Try the same work with different tools
-
-### Scripts, tests and watch mode
-
-In [lesson 10](exercises/10-tooling/lesson.md), a successful script
-initially runs the wrong file. Check what each script actually executes.
-Once you've opened that lesson, run the following in a second terminal.
-Choose the column of commands for your runtime.
-
-```sh
-cd local/workshops/js-ts/exercises/10-tooling
-```
-
-| Task | Node and npm | Bun |
-|---|---|---|
-| Named preview | `npm run observe` | `bun run observe:bun` |
-| Named tests | `npm test` | `bun run test:bun` |
-| Discover tests | `node --test` | `bun test` |
-| Rerun on edits | `node --watch run.mjs` | `bun --watch run.mjs` |
-
-Try changing a number in `run.mjs`. Stop watch mode with Ctrl+C.
-These direct commands leave progress alone. The launcher records a pass
-after its own checks succeed. Read the [Bun runtime guide][run] and
-[test runner guide][test] for more options.
-
-### Type checking and linting
-
-From the repository root, try the starter for lesson 07. It runs, yet its
-declared parameter type rejects one valid caller. Compare the result with
-the strict compiler diagnostics.
-
-```sh
-./orrery js-ts run 07
-./orrery js-ts lint 07
-./orrery js-ts check 07
-```
-
-Node.js and Bun run `tsc --strict --noEmit` on the lesson's `.mts` files
-during lint and check. For JavaScript, lint uses Node syntax checks or
-`bun lint`. The tests exercise runtime behavior separately. The compiler
-comes from the [locked runner package][pkg]. After installation the
-launcher never needs to fetch tools on demand.
-
-### Bundle a shift with Bun
-
-From the root, prepare the reference capstone and build its entry point
-with the [Bun bundler][build]. This example uses the Node target so you
-can compare the same generated JavaScript with both runtimes.
-
-```sh
-./orrery js-ts --runner bun verify 11
-cd build/workshops/js-ts
-bun build solutions/answers/11-capstone/run.mjs --target node --outfile log.mjs
-bun log.mjs
-node log.mjs
-```
-
-If you have only Bun, skip the last command. Inspect `log.mjs`.
-Where did the import of `shift.mts` go? Compare the output at 99 and
-100 seconds with the unbundled program. Type checking was a separate
-step during verification.
-
-[run]: https://bun.sh/docs/runtime
-[test]: https://bun.sh/docs/test
-[pkg]: ../../runners/node/package.json
-[build]: https://bun.sh/docs/bundler
+[scripts]: docs/tooling.md#compare-package-scripts-and-test-discovery
+[bundle]: docs/tooling.md#bundle-a-shift-with-bun

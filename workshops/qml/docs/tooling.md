@@ -1,12 +1,12 @@
 # Builds and tools
 
-[Course map](../README.md) · [Qt for a C++ programmer](qt-for-cpp.md)
+[Course map](../README.md#course-map) ·
+[Qt for a C++ programmer](qt-for-cpp.md)
 
-All commands below start at the workspace root. The `orrery` and `orrery.ps1`
-scripts build and start the same C++23 launcher, `build/tui/bin/orrery`
-(`orrery.exe` on Windows). Its separate CMake preset keeps the launcher
-available even if a CMake edit breaks an exercise. The build, check and
-lint targets are also available directly through CMake and CTest.
+Run commands from the repository root. The `tui` preset builds the
+launcher separately, so it still works when an exercise's CMake edits
+break configuration. The `dev` and `solutions` presets let you run the
+same targets directly through CMake and CTest.
 
 ## Select a kit
 
@@ -30,7 +30,8 @@ for the session it launches. For direct runs of a built executable, use
 `$env:PATH = "$env:Qt6_ROOT\bin;$env:PATH"` in that shell.
 
 On macOS and Linux, select a kit with `export Qt6_ROOT="/path/to/your/qt-kit"`.
-The CMake commands below work on all three platforms.
+Use `./orrery qml doctor` to check the kit and build tools. The CMake
+commands below work on all three platforms.
 
 ```sh
 cmake --list-presets
@@ -69,11 +70,11 @@ cmake --build --preset dev --target lint_11
 cmake --build --preset dev --target run_11
 ```
 
-Replace 11 with a two-digit lesson number. `prepare_NN` builds prerequisites,
-`run_NN` launches the example, and `lint_NN` covers the view files from 03
-on. The CTest filter matches the lesson number at the start of each name.
-Lesson 03 has separate lint and launch checks. Only the workshop launcher
-records progress.
+Use the numeric prefix of the exercise folder in place of `NN`.
+`prepare_NN` builds prerequisites, `run_NN` launches the example and
+`lint_NN` checks the views from lesson 03 onward. The CTest filter
+matches the prefix at the start of each test name. Lesson 03 has separate
+lint and launch checks. Only Orrery records progress.
 
 **Reference builds** use a second preset.
 [Lessons.cmake](../../../runners/qt/Lessons.cmake) stages the tracked

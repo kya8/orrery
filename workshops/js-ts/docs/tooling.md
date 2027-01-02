@@ -1,48 +1,29 @@
 # Running and diagnosing lessons
 
-[Course map](../README.md) ·
+[Course map](../README.md#course-map) ·
 [JavaScript and TypeScript for C++ programmers](js-for-cpp.md)
 
-Start each section at the repository root. On Windows, use the PowerShell
-launcher `.\orrery.ps1`. Where a block shows both Node and Bun,
-use the line for the runtime you have. The two runtimes share one
-installation of TypeScript.
+Run commands from the repository root unless a section changes
+directory. Where two runtimes appear, use the one you have.
 
 ## Confirm the tools Orrery will use
 
-The [setup steps](../README.md#install-typescript) install the compiler
-under `runners/node`. Check the runtime on your path and the local
-compiler separately. For Node.js 24 or later, run
+Run `./orrery js-ts doctor` to see the selected runtime, executable paths
+and TypeScript version. If a runtime is missing, check your `PATH`.
+If the compiler is missing or has the wrong version, repeat the
+[install step](../README.md#install-typescript). Orrery uses the copy
+under `runners/node`, even if a global `tsc` works.
 
-```sh
-node --version
-node runners/node/node_modules/typescript/lib/tsc.js --version
-```
-
-For Bun 1.5 or later, run
-
-```sh
-bun --version
-bun --no-install ./runners/node/node_modules/typescript/lib/tsc.js --version
-```
-
-If the first command works and the second cannot find the file, repeat
-the install step from the repository root. A global `tsc` can point to
-a different compiler. The [workshop runner](../../../runners/node/run.mjs)
-uses this project's copy.
-
-Orrery tries Node first, then Bun. Check `ORRERY_RUNNER` if you see an
-unexpected selection. To compare the same demo on two installations,
-choose the runtime explicitly for each invocation.
+Check `ORRERY_RUNNER` if the selection surprises you. When both runtimes
+are available, compare the [Pulses demo](../demos/pulses/README.md).
 
 ```sh
 ./orrery js-ts -r node demo pulses
 ./orrery js-ts -r bun demo pulses
 ```
 
-Both should report eight events. The guide star reading comes between
-the first and second pulses. The demo waits for the next event loop turn
-before printing the report. Compare the sequence of events.
+Both should report eight events. Where does the guide star reading
+appear relative to the first and second pulses?
 
 ## Locate the file under test
 
@@ -121,8 +102,9 @@ The starter diagnostic begins in `types.mts` with error `TS2345`.
    call intended to be invalid now compiles. Check the public type before
    changing the function body.
 
-The runner passes every top-level `.mts` file in the lesson to the
-compiler. `--strict` enables strict type checks. `--noEmit` leaves no
+The runner checks `.mts` files throughout the exercise, including nested
+sources. It skips hidden entries, `node_modules`, `build` and `dist`.
+`--strict` enables strict type checks. `--noEmit` leaves no
 generated JavaScript behind. `--erasableSyntaxOnly` keeps the examples
 compatible with removing type annotations before execution.
 
@@ -155,16 +137,58 @@ to simulated controls. It can check the readings without a browser.
 Use the page itself to check the layout, keyboard interaction and focus.
 Reload after saving changes to the script.
 
-## Separate a script name from its command
+## Compare package scripts and test discovery
 
-In [lesson 10](../exercises/10-tooling/lesson.md), look up each script
-in [package.json](../exercises/10-tooling/package.json). A successful
-exit alone tells you very little. Look for the names of both observation
-tests in the output. If you see only the preview and two target names,
-follow the file named in the script.
+Run `./orrery js-ts --plain show tooling` to prepare
+[lesson 10](../exercises/10-tooling/lesson.md). In a second terminal,
+enter your copy and inspect the scripts in
+[package.json](../exercises/10-tooling/package.json).
 
-When both tools are available, compare `bun run test` with `bun test`
-inside that lesson's directory. The first looks up a package script
-that can invoke Node. The second starts Bun's test discovery. Use
-`./orrery js-ts check 10` from the root to verify the wiring as well
-as the utility it exercises.
+```sh
+cd local/workshops/js-ts/exercises/10-tooling
+```
+
+Try the commands for your runtime. The first previews the program,
+the second runs a named test script and the third discovers tests.
+
+```sh
+npm run observe
+npm test
+node --test
+```
+
+```sh
+bun run observe:bun
+bun run test:bun
+bun test
+```
+
+Look for both observation test names. If a successful script prints
+only two targets, which file did it run? With both runtimes available,
+compare `bun run test` with `bun test`. The package script can invoke
+Node.js even when Bun starts it.
+
+Try `node --watch run.mjs` or `bun --watch run.mjs`. Change a number in
+`run.mjs` and stop the watcher with Ctrl+C. These commands leave progress
+alone. Run `./orrery js-ts check tooling` from the root to check the
+wiring and the utility. See Bun's [runtime](https://bun.sh/docs/runtime)
+and [test runner](https://bun.sh/docs/test) guides for more options.
+
+## Bundle a shift with Bun
+
+From the root, prepare the reference capstone and build its entry point
+with the [Bun bundler](https://bun.sh/docs/bundler). Use the Node target
+to compare the same generated JavaScript with both runtimes.
+
+```sh
+./orrery js-ts --runner bun verify 11
+cd build/workshops/js-ts
+bun build solutions/answers/11-capstone/run.mjs --target node --outfile log.mjs
+bun log.mjs
+node log.mjs
+```
+
+If you have only Bun, skip the last command. Inspect `log.mjs`.
+Where did the import of `shift.mts` go? Compare the output at 99 and
+100 seconds with the unbundled program. Type checking was a separate
+step during verification.

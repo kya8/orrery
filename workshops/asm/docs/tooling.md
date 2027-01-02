@@ -7,8 +7,7 @@ Did the processor load the wrong byte, add it incorrectly or stop too
 early? A trace can distinguish these explanations in a handful of steps.
 
 Follow the [setup guide](../README.md#set-up-the-assembler-and-emulator)
-and run commands from the repository root. On Windows, start each
-command with `.\orrery.ps1`.
+and run commands from the repository root.
 
 ## Get a listing you can annotate
 
@@ -84,14 +83,10 @@ Each subsequent call starts fresh and prints its own result.
 ./orrery asm check 08
 ```
 
-The checker stops at the first mismatch. For the starter, look for
-these lines.
-
-```text
-error: Add all the readings in the row.
-  pixels=[1, 2], count=2 -> sum=1
-  Expected sum=3
-```
+The checker stops at the first mismatch. For the starter, find the
+call with `pixels=[1, 2], count=2`. The expected result is `sum=3`,
+but the actual result is `sum=1`. Which reading did the trace miss?
+Use `./orrery asm check 08 --json` to inspect the diagnostic fields.
 
 Read the [example calls](../exercises/08-sum/cases.json) to understand
 what each one isolates. For `[255, 2, 255]`, the expected sum is 512.
@@ -179,7 +174,8 @@ failing input in view and return to the listing.
   that each exit reaches a return. Each call gets up to 4096 instructions.
 - If the runner asks you to restore a register, compare its value at
   entry with its value on **every** exit, including early returns.
-  A correct result alone cannot repair the caller's lost state.
+  Check the stack pointer too. The caller needs its original stack
+  position and all preserved integer registers back.
 
 For another experiment, run `./orrery asm demo blend`. Compare the
 three traces with [Assembly for a C++ programmer](asm-for-cpp.md).

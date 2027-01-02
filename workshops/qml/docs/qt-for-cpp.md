@@ -1,6 +1,7 @@
 # Qt for a C++ programmer
 
-[Course map](../README.md) · [First exercise](../exercises/01-kit/lesson.md) ·
+[Course map](../README.md#course-map) ·
+[First exercise](../exercises/01-kit/lesson.md) ·
 [Builds and tools](tooling.md)
 
 ## Read a Qt Quick program in three passes
