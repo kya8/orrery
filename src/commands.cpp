@@ -23,7 +23,7 @@ void require_json_command(const QString &command)
 {
     static const QStringList supported{"doctor", "check", "complete", "lint", "verify", "validate", "review"};
     if (!supported.contains(command))
-        usage_error("Use --json with doctor, check, complete, lint, review, verify or validate.");
+        usage_error("This command does not support --json. Try 'orrery --help'.");
 }
 
 void configure_parser(QCommandLineParser &parser)
@@ -37,7 +37,8 @@ void configure_parser(QCommandLineParser &parser)
 
 bool workshop_argument(const QString &name)
 {
-    return !commands.contains(name) && name != "workshops" && name != "help" && !digits.match(name).hasMatch();
+    return !commands.contains(name) && name != "workshops" && name != "help"
+           && name != "new" && name != "templates" && !digits.match(name).hasMatch();
 }
 
 void require_available(const Lesson &item, const QString &command)

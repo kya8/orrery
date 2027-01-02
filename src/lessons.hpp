@@ -89,9 +89,11 @@ struct Course {
 using Sources = std::map<QString, QByteArray>;
 
 Course load_course(const QString &name);
+QJsonObject parse_manifest(const QByteArray &data, const QString &path);
 void validate_manifest(const QJsonObject &manifest, const QString &path);
 void review_course(const Course &course);
-QStringList workshops();
+bool valid_slug(const QString &value);
+QStringList workshops(const QString &directory = "workshops");
 QString lesson_task(const QString &path, const QString &text);
 QByteArray contents(const QString &path);
 Sources snapshot(const Lesson &item);

@@ -20,12 +20,6 @@ void require(bool condition, const QString &message)
         throw std::runtime_error(message.toStdString());
 }
 
-bool slug(const QString &value)
-{
-    static const QRegularExpression pattern{"^[a-z0-9]+(-[a-z0-9]+)*$"};
-    return pattern.match(value).hasMatch();
-}
-
 QStringList strings(const QJsonObject &object, const QString &key)
 {
     return object.value(key).toVariant().toStringList();
@@ -174,14 +168,31 @@ QString Course::launcher() const
     return (QStringList{::launcher} + arguments()).join(' ');
 }
 
-QStringList workshops()
+bool valid_slug(const QString &value)
+{
+    static const QRegularExpression pattern{R"(^[a-z0-9]+(-[a-z0-9]+)*\z)"};
+    return pattern.match(value).hasMatch();
+}
+
+QStringList workshops(const QString &directory)
 {
     QStringList names;
-    const QDir packages("workshops");
+    const QDir packages(directory);
     for (const auto &name : packages.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
-        if (slug(name) && packages.exists(name + "/workshop.json"))
+        if (valid_slug(name) && packages.exists(name + "/workshop.json"))
             names << name;
     return names;
+}
+
+QJsonObject parse_manifest(const QByteArray &data, const QString &path)
+{
+    QJsonParseError error;
+    const auto document = QJsonDocument::fromJson(data, &error);
+    require(!document.isNull(), path + ": " + error.errorString());
+    require(document.isObject(), path + " must contain a JSON object.");
+    const auto config = document.object();
+    validate_manifest(config, path);
+    return config;
 }
 
 Course load_course(const QString &name)
@@ -191,12 +202,7 @@ Course load_course(const QString &name)
     Course result;
     result.name = name;
     const auto path = result.root() + "/workshop.json";
-    QJsonParseError error;
-    const auto document = QJsonDocument::fromJson(contents(path), &error);
-    require(!document.isNull(), path + ": " + error.errorString());
-    require(document.isObject(), path + " must contain a JSON object.");
-    const auto config = document.object();
-    validate_manifest(config, path);
+    const auto config = parse_manifest(contents(path), path);
     result.runner_protocol = config["runner_protocol"].toInt();
     result.title = config["title"].toString();
     result.audience = config["audience"].toString();
@@ -213,7 +219,7 @@ Course load_course(const QString &name)
     const QDir docs(result.root() + "/docs");
     for (const auto &file : docs.entryList({"*.md"}, QDir::Files | QDir::NoSymLinks, QDir::Name)) {
         const auto id = file.chopped(3);
-        if (!slug(id))
+        if (!valid_slug(id))
             continue;
         const auto reading = markdown(docs.filePath(file));
         const auto title = reading.section('\n', 0, 0).mid(2).trimmed();
@@ -228,7 +234,7 @@ Course load_course(const QString &name)
     for (const auto &entry : config.value("demos").toArray()) {
         const auto data = entry.toObject();
         Demo demo{data["name"].toString(), data["title"].toString(), data["key"].toString().toUtf8()};
-        require(slug(demo.name) && !names.contains(demo.name)
+        require(valid_slug(demo.name) && !names.contains(demo.name)
                     && QDir(result.root() + "/demos/" + demo.name).exists(),
                 "Missing or duplicate demo " + demo.name);
         require(demo.key.size() == 1 && demo.key[0] >= 'a' && demo.key[0] <= 'z'

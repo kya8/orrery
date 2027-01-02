@@ -1,5 +1,6 @@
 #include "commands.hpp"
 #include "runner.hpp"
+#include "scaffold.hpp"
 #include "tui/job.hpp"
 #include "tui/terminal.hpp"
 #include "tui/workshop.hpp"
@@ -22,7 +23,7 @@ namespace {
 
 const char help[] = R"(Orrery  ·  Interactive programming workshops
 
-Usage: orrery [options] [workshop] [command] [argument]
+Usage: orrery [options] [workshop] [command] [arguments...]
 
   orrery                  Pick a workshop, or resume ORRERY_WORKSHOP
   orrery workshops        List workshops and runners
@@ -46,16 +47,30 @@ Commands
   solution [id]           Run the reference answer in isolation
   diff [id]               Compare your work with the reference answer
   refresh [id]            Update checks and support files, keeping your edits
-  reset [id|all]          Restore starters (only reset all prompts first)
+  reset [id|all]          Restore starters. Only 'reset all' asks first.
   demo [name]             Launch the first demo or choose one by name
-  verify [id]             Check reference answers and demos
-  review                  Inspect the workshop without invoking a runner
-  validate [id]           Review the workshop and test starters and variants
+
+Authoring
+  templates               List templates, runners and completion modes
+  new workshop SLUG --template NAME
+                          Copy a template into workshops/SLUG
+  new lesson ID [--completion check|confirm]
+                          Append an example to the selected workshop
+  review                  Inspect the package without invoking a runner
+  verify [id]             Check answers, self-assessed examples and demos
+  validate [id]           Review, verify and test starters and variants
+
+  Use --title TITLE to name either item and --dry-run to preview paths.
+  Lessons default to check and infer a template from the workshop's runners.
+  Use --template NAME to choose among matches.
+
+  orrery new workshop weather --template js-ts
+  orrery weather new lesson forecast --completion confirm --dry-run
 
 Options
   -r, --runner NAME       Override ORRERY_RUNNER and automatic discovery
-      --json              Report doctor, check, complete, lint, review,
-                          verify or validate as one JSON object
+      --json              Report templates, new, doctor, check, complete,
+                          lint, review, verify or validate as one JSON object
       --plain             Use the text interface instead of the TUI
   -h, --help              Show this help
   -V, --version           Print the version
@@ -84,7 +99,8 @@ int report(Result result, bool json, const QString &action = {}, const Course *c
         }
         print(QString::fromUtf8(QJsonDocument(result.json()).toJson(QJsonDocument::Compact)) + "\n");
     } else {
-        const bool raw = !result.ok() || action == "lint" || action == "doctor";
+        const bool raw = !result.ok() || action == "lint" || action == "doctor"
+                         || action == "templates" || action == "new";
         auto text = result.text(raw);
         if (!text.endsWith('\n'))
             text += '\n';
@@ -471,12 +487,15 @@ int dispatch(const QStringList &arguments, bool json)
 {
     QCommandLineParser parser;
     configure_parser(parser);
+    configure_scaffolding(parser);
     if (!parser.parse(arguments))
         usage_error(parser.errorText() + " Try 'orrery --help'.");
+    if (arguments.contains("--dry-run") && !parser.isSet("dry-run"))
+        usage_error("Missing option value before --dry-run.");
     auto args = parser.positionalArguments();
     if (json && (parser.isSet("help") || parser.isSet("version") || args.value(0) == "help"
                  || args.value(0) == "workshops"))
-        usage_error("--json is only available for diagnostic commands.");
+        usage_error("This command does not support --json.");
     if (parser.isSet("help") || args.value(0) == "help") {
         print(help);
         return 0;
@@ -485,16 +504,25 @@ int dispatch(const QStringList &arguments, bool json)
         print("Orrery " ORRERY_VERSION "\n");
         return 0;
     }
-    if (args.value(0) == "workshops") {
+    QString workshop;
+    if (!args.empty() && workshop_argument(args.first()))
+        workshop = args.takeFirst();
+    if (args.value(0) == "new")
+        return report(scaffold(parser, workshop, args), json, "new");
+    reject_scaffold_options(parser);
+    if (workshop.isEmpty() && args.value(0) == "templates") {
+        if (args.size() != 1 || parser.isSet("runner"))
+            usage_error("Usage: orrery templates [--json]");
+        return report(list_templates(), json, "templates");
+    }
+    if (workshop.isEmpty() && args.value(0) == "workshops") {
         if (args.size() != 1)
             usage_error("Usage: orrery workshops");
         return list_workshops();
     }
 
     const bool interactive = !json && !parser.isSet("plain") && Terminal::interactive();
-    QString name = qEnvironmentVariable("ORRERY_WORKSHOP");
-    if (!args.empty() && workshop_argument(args.first()))
-        name = args.takeFirst();
+    const auto name = workshop.isEmpty() ? qEnvironmentVariable("ORRERY_WORKSHOP") : workshop;
 
     const auto requested = parser.isSet("runner") ? parser.value("runner") : qEnvironmentVariable("ORRERY_RUNNER");
     if (parser.isSet("runner") && requested.isEmpty())

@@ -18,6 +18,7 @@ add_executable(orrery
     src/course.cpp
     src/schema.cpp
     src/review.cpp
+    src/scaffold.cpp
     src/files.cpp
     src/lessons.cpp
     src/runner.cpp
