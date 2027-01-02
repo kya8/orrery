@@ -1,0 +1,42 @@
+{
+  "$schema": "../../schema/workshop.schema.json",
+  "schema_version": 1,
+  "runner_protocol": 2,
+  "title": "QML and Qt",
+  "audience": "Programmers building their first interactive Qt Quick displays for a print shop.",
+  "prerequisites": [
+    "Read simple arithmetic expressions and assignments.",
+    "Run a terminal command and edit a source file."
+  ],
+  "objectives": [
+    "Keep a visual gauge proportional as its value and available space change.",
+    "Predict what a click handler reads before and after emitting a QML signal."
+  ],
+  "runners": [
+    {"name": "qt", "command": ["build/tui/bin/qt-runner"]}
+  ],
+  "requires": ["Qt 6.8+ with Quick, Quick Controls, Quick Test and QML tools"],
+  "lessons": [
+    {
+      "id": "ink-level",
+      "name": "01-ink-level",
+      "activity": "repair",
+      "objective": "Keep the ink bar at the displayed percentage of its track after clicks and window resizes.",
+      "introduces": ["property-bindings"],
+      "kind": "preview",
+      "files": ["Main.qml"],
+      "failure": "Update the bar when the ink percentage changes.",
+      "wrong_failure": "Use the current track width after a resize."
+    },
+    {
+      "id": "tap-order",
+      "name": "02-tap-order",
+      "activity": "predict",
+      "objective": "Explain which ticket number the click handler sees immediately after emitting a signal.",
+      "introduces": ["signal-delivery"],
+      "kind": "preview",
+      "completion": "confirm",
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "inputs": ["parcel"],
+  "result": "lane",
+  "cases": [
+    {
+      "args": [6], "expect": 2,
+      "message": "Keep the low two bits of the parcel number."
+    },
+    {
+      "args": [10], "expect": 2,
+      "message": "Changing a higher bit leaves the lane unchanged."
+    },
+    {
+      "args": [11], "expect": 3,
+      "message": "Two low ones select the final lane."
+    },
+    {
+      "args": [12], "expect": 0,
+      "message": "Two low zeros select the first lane."
+    }
+  ]
+}

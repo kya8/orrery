@@ -1,0 +1,53 @@
+{
+  "$schema": "../../schema/workshop.schema.json",
+  "schema_version": 1,
+  "runner_protocol": 2,
+  "title": "Assembly",
+  "audience": "Programmers reading their first x86-64 routines.",
+  "prerequisites": [
+    "Read a function with integer arguments and a return value.",
+    "Recognize binary digits and subtract whole numbers."
+  ],
+  "objectives": [
+    "Calculate elapsed time from two 64-bit counter readings.",
+    "Predict the result of masking a parcel number to select a lane."
+  ],
+  "runners": [
+    {
+      "name": "unicorn",
+      "command": [
+        "uv", "run", "--offline", "--no-sync", "--cache-dir", "local/uv",
+        "--project", "runners/asm", "runners/asm/run.py"
+      ]
+    }
+  ],
+  "requires": [
+    "LLVM with llvm-mc and the x86, AArch64 and RISC-V targets",
+    "uv and Python 3.10+",
+    "uv sync --locked --project runners/asm",
+    "Permission to run the Unicorn emulator's JIT"
+  ],
+  "lessons": [
+    {
+      "id": "elapsed",
+      "name": "01-elapsed",
+      "activity": "implement",
+      "objective": "Return the difference between two unsigned 64-bit ticks, including an interval longer than 32 bits.",
+      "introduces": ["register-subtraction"],
+      "files": ["x86_64.s"],
+      "console": true,
+      "failure": "Measure from the entry tick.",
+      "wrong_failure": "Keep all 64 bits of the elapsed time."
+    },
+    {
+      "id": "lane",
+      "name": "02-lane",
+      "activity": "predict",
+      "objective": "Explain how a two-bit mask routes different parcel numbers to the same lane.",
+      "introduces": ["bit-masks"],
+      "completion": "confirm",
+      "files": [],
+      "console": true
+    }
+  ]
+}

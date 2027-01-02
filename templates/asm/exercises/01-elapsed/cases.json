@@ -1,0 +1,22 @@
+{
+  "inputs": ["entry", "exit"],
+  "result": "ticks",
+  "cases": [
+    {
+      "args": [4, 10], "expect": 6,
+      "message": "Measure from the entry tick."
+    },
+    {
+      "args": [20, 20], "expect": 0,
+      "message": "Equal readings mean no time passed."
+    },
+    {
+      "args": [0, 17], "expect": 17,
+      "message": "Keep the full exit reading when entry is zero."
+    },
+    {
+      "args": [8, 4294967305], "expect": 4294967297,
+      "message": "Keep all 64 bits of the elapsed time."
+    }
+  ]
+}

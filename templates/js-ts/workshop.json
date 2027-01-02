@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schema/workshop.schema.json",
+  "schema_version": 1,
+  "runner_protocol": 2,
+  "title": "JavaScript and TypeScript",
+  "audience": "Programmers learning to process weather readings in JavaScript and TypeScript.",
+  "prerequisites": [
+    "Read simple functions, variable assignments and field access.",
+    "Run a terminal command and edit a source file."
+  ],
+  "objectives": [
+    "Choose a fallback reading without losing a valid zero.",
+    "Predict which records change when a station updates a measurement."
+  ],
+  "runners": [
+    {"name": "node", "command": ["node", "runners/node/run.mjs"], "minimum_version": "24.0"},
+    {"name": "bun", "command": ["bun", "--no-install", "run", "runners/node/run.mjs"], "minimum_version": "1.5"}
+  ],
+  "requires": ["Node.js 24+ or Bun 1.5+", "TypeScript installed in runners/node"],
+  "lessons": [
+    {
+      "id": "wind",
+      "name": "01-wind",
+      "activity": "repair",
+      "objective": "Keep the last wind speed only when the current reading is missing.",
+      "introduces": ["missing-values"],
+      "files": ["wind.mts"],
+      "console": true,
+      "failure": "Use the previous speed when the sensor sends null.",
+      "wrong_failure": "Keep zero when the sensor reports calm air."
+    },
+    {
+      "id": "snapshot",
+      "name": "02-snapshot",
+      "activity": "predict",
+      "objective": "Explain which temperature a shared object and a shallow copy show after an update.",
+      "introduces": ["object-identity"],
+      "completion": "confirm",
+      "files": [],
+      "console": true
+    }
+  ]
+}
